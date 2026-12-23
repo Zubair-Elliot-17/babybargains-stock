@@ -126,6 +126,9 @@ export interface OrderSuggestion {
   qty: number; // tops the branch back up to twice its reorder point
 }
 
+// A short-shipped order stays PARTIAL for ever, so old orders stop counting as on the way.
+const ON_ORDER_MS = 28 * 86_400_000;
+
 // This supplier's products below reorder point at the branch.
 export async function suggestOrderLines(db: Db, branchId: string, supplierId: string): Promise<OrderSuggestion[]> {
   const c = cols(db);
@@ -141,7 +144,7 @@ export async function suggestOrderLines(db: Db, branchId: string, supplierId: st
       ])
       .toArray(),
     incomingUnits(c, { toBranchId: branchId, sku: { $in: skus } }, recalled),
-    c.purchaseOrders.find({ branchId, supplierId, status: { $in: ["SENT", "PARTIAL"] } }, { projection: { lines: 1 } }).toArray(),
+    c.purchaseOrders.find({ branchId, supplierId, status: { $in: ["SENT", "PARTIAL"] }, sentAt: { $gte: new Date(Date.now() - ON_ORDER_MS) } }, { projection: { lines: 1 } }).toArray(),
   ]);
   const rp = new Map(policies.map((p) => [p.sku, p.reorderPoint]));
   const onHand = new Map(stock.map((r) => [r._id, r.onHand]));

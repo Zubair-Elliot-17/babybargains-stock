@@ -138,6 +138,9 @@ describe("purchase orders", () => {
     await cols(t.db).stockPolicies.insertOne({ _id: `BR-A:${COT}`, branchId: "BR-A", sku: COT, reorderPoint: 2, overstockWeeks: 8 });
     const { result } = await create([{ sku: COT, qty: 4 }]);
     expect(await suggestOrderLines(t.db, "BR-A", "SUP-OAK")).toEqual([]);
+    await cols(t.db).purchaseOrders.updateOne({ _id: result._id }, { $set: { sentAt: new Date(Date.now() - 29 * 86_400_000) } });
+    expect(await suggestOrderLines(t.db, "BR-A", "SUP-OAK")).toMatchObject([{ sku: COT, qty: 4 }]); // too old to wait for
+    await cols(t.db).purchaseOrders.updateOne({ _id: result._id }, { $set: { sentAt: new Date() } });
     await run((c, s, k) => cancelPurchaseOrder(c, s, k, { orderId: result._id }));
     expect(await suggestOrderLines(t.db, "BR-A", "SUP-OAK")).toMatchObject([{ sku: COT, qty: 4 }]);
   });

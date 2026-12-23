@@ -22,6 +22,7 @@ export interface ReviewLine {
   clampedBy: number;
   quarantined: number;
   countedAt: string;
+  superseded?: boolean; // a newer approved count replaced this line, so it changes nothing
   lateMs?: number; // longest gap between count and arrival (counted offline)
 }
 
@@ -188,7 +189,7 @@ function LineTable({ lines, accept }: { lines: ReviewLine[]; accept?: { accepted
           <tr key={l.key}>
             <th scope="row">
               {l.productName}
-              <span className={styles.sub}>counted {when(l.countedAt)} UTC{l.clampedBy ? ` · ${l.clampedBy} sold since; adjustment capped` : ""}
+              <span className={styles.sub}>counted {when(l.countedAt)} UTC{l.clampedBy ? ` · ${l.clampedBy} sold since; adjustment capped` : ""}{l.superseded ? " · replaced by a newer count; no change" : ""}
                 {l.quarantined ? <> · <span className={styles.warn}>{`Recalled batch: ${count(l.quarantined, "found unit")} quarantined (${money(l.valuePence)} if sellable)`}</span></> : null}
                 {(l.lateMs ?? 0) > LATE_MS ? <> · <span className={styles.warn}>{`Counted offline, arrived ${duration(l.lateMs!)} later`}</span></> : null}</span>
             </th>

@@ -485,4 +485,12 @@ describe("two submitted stocktakes at one branch", () => {
     await approve(ids[1]);
     expect(await onHand(TOYB)).toBe(2);
   });
+
+  it("a newer count that matched the system still supersedes the older one", async () => {
+    const ids = [await countedAndSubmitted(2), await countedAndSubmitted(4)]; // the second found everything
+    await approve(ids[1]);
+    await approve(ids[0]);
+    expect(await onHand(TOYB)).toBe(4);
+    expect((await computeStocktakePlan(cols(t.db), ids[0])).lines).toMatchObject([{ superseded: true, variance: 0 }]);
+  });
 });

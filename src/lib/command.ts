@@ -81,10 +81,11 @@ export async function handleCommand<I extends { commandId: string }, T>(
     const ip = clientIp(req);
     const ipKey = ip ? hashIp(ip) : null;
     const spentAt = Date.now();
-    if (ipKey) await consumeIp(db, ipKey, opts.actionClass, spentAt); // first, so a refusal here doesn't spend the session's budget
-    await consume(db, session.sid, opts.actionClass, spentAt);
     const { sid } = session;
     giveBack = () => refund(db, sid, ipKey, opts.actionClass, spentAt);
+    if (ipKey) await consumeIp(db, ipKey, opts.actionClass, spentAt); // first, so a refusal here doesn't spend the session's budget
+    await consume(db, session.sid, opts.actionClass, spentAt);
+
     const ctx: CommandCtx = { commandId, actor: `${session.role}:${session.sid.slice(0, 8)}`, origin: "visitor", fingerprint };
     const { result, replayed } = await runCommand(client, db, opts.name, ctx, (c, s) => opts.run(c, s, ctx, input, session!));
     logCommand({ requestId, role: session.role, branchId: session.branchId, command: opts.name, commandId, outcome: replayed ? "replayed" : "ok", ms: Date.now() - started });
