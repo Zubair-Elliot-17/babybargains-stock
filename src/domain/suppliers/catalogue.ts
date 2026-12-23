@@ -18,9 +18,10 @@ interface Adapter {
 const Sku = z.string().trim().min(1).max(80);
 // Printable names only: no control, zero-width or bidi characters (they'd hide or reorder text on every
 // screen), no combining marks (they stack over neighbouring rows). The price-list route uses the same.
-export const ProductName = z.string().transform((s) => s.normalize("NFC").trim()).pipe(z.string().min(1).max(120).regex(/^[\p{L}\p{N}\p{P}\p{S} ]+$/u, "letters, digits, spaces and punctuation only"));
+const PRINTABLE = /^(?:(?![\p{Default_Ignorable_Code_Point}\u2800])[\p{L}\p{N}\p{P}\p{S} ])+$/u; // some "letters" and symbols draw nothing
+const printable = (max: number) => z.string().transform((s) => s.normalize("NFC").trim()).pipe(z.string().min(1).max(max).regex(PRINTABLE, "letters, digits, spaces and punctuation only"));
+export const ProductName = printable(120);
 const Name = ProductName;
-const printable = (max: number) => z.string().transform((s) => s.normalize("NFC").trim()).pipe(z.string().min(1).max(max).regex(/^[\p{L}\p{N}\p{P}\p{S} ]+$/u, "letters, digits, spaces and punctuation only"));
 export const Pence = z.number().int().min(1).max(10_000_000);
 const PoundsNumber = z.number().positive().max(100_000).refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, "at most 2 decimals").transform((n) => Math.round(n * 100)).pipe(Pence);
 const PoundsString = z.string().trim().regex(/^\d{1,6}(\.\d{1,2})?$/, "a price like 129.99").transform((s) => Math.round(Number(s) * 100)).pipe(Pence);

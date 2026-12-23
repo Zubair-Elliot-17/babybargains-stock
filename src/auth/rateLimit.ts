@@ -6,7 +6,7 @@ import { RateLimited } from "@/domain/errors";
 export const BUDGETS = { general: 60, count: 600, quarantine: 1, catalogue: 10, heartbeat: 300, transfer: 20 } as const; // heartbeat: team stocktakes, own budget so counts never wait on it; transfer: accepts drain the shared suggestion list
 export type ActionClass = keyof typeof BUDGETS;
 // Per-client-IP hourly budgets, so minting new demo sessions can't reset these limits.
-export const IP_BUDGETS: Partial<Record<ActionClass, number>> = { quarantine: 3, catalogue: 5, transfer: 40 }; // catalogue: renames the shared demo
+export const IP_BUDGETS: Record<ActionClass, number> = { general: 300, count: 3000, quarantine: 3, catalogue: 5, heartbeat: 1500, transfer: 40 }; // general to heartbeat allow several clerks behind one shop address
 
 const HOUR = 3_600_000;
 
@@ -15,10 +15,9 @@ export async function consume(db: Db, sid: string, actionClass: ActionClass, now
   return spend(db, `${sid}:${actionClass}`, BUDGETS[actionClass], now);
 }
 
-// ipKey: hashed client IP (see hashIp); classes without an IP budget are free.
-export async function consumeIp(db: Db, ipKey: string, actionClass: ActionClass, now = Date.now()): Promise<string | null> {
-  const limit = IP_BUDGETS[actionClass];
-  return limit === undefined ? null : spend(db, `ip:${ipKey}:${actionClass}`, limit, now);
+// ipKey: hashed client IP (see hashIp).
+export async function consumeIp(db: Db, ipKey: string, actionClass: ActionClass, now = Date.now()): Promise<string> {
+  return spend(db, `ip:${ipKey}:${actionClass}`, IP_BUDGETS[actionClass], now);
 }
 
 // Gives back what a command spent when it failed on our side.

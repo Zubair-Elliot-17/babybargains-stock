@@ -150,6 +150,14 @@ describe("purchase orders", () => {
     expect((await cols(t.db).products.findOne({ _id: COT }))?.name).toBe("$_id");
   });
 
+  it("refuses a price list that renames more than a handful of products (demo limit)", async () => {
+    const items = Array.from({ length: 11 }, (_, i) => ({ sku: `R-${i}`, name: `New ${i}`, price: 100 }));
+    await cols(t.db).products.insertMany(items.map((i) => ({ _id: i.sku, parentSku: i.sku, name: "Old", supplierId: "SUP-W", price: 100, batchTracked: false, category: "toy" as const, attributes: { ageMonthsMin: 0, material: "Wood" } })));
+    const apply = (ref: string, list: typeof items) => run((c, s, k) => applyPriceList(c, s, k, { supplierId: "SUP-W", list: { ref, items: list } }));
+    await expect(apply("PL-R1", items)).rejects.toMatchObject({ code: "TOO_MANY_RENAMES" });
+    await expect(apply("PL-R2", items.slice(0, 10))).resolves.toBeTruthy();
+  });
+
   it("applies a price list once, to that supplier's products only, and the nightly reset undoes it", async () => {
     const apply = (ref: string, items: { sku: string; name: string; price: number }[], supplierId = "SUP-OAK") =>
       run((c, s, k) => applyPriceList(c, s, k, { supplierId, list: { ref, items } }));

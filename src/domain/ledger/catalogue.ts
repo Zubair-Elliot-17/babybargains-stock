@@ -4,6 +4,8 @@ import { DomainError, NotFound } from "../errors";
 import { diffPriceList, MAX_NEW_PRODUCTS, PRICE_RANGE_TEXT, type NewProduct, type PriceList } from "../suppliers/catalogue";
 import type { CommandCtx } from "./write";
 
+const MAX_RENAMES = 10; // a shared demo: one list can't rewrite the catalogue
+
 // Applies a supplier price list to that supplier's products (names and prices), once per list ref, and adds
 // the listed products the manager set up (`add`). Recomputes the diff inside the transaction, so a stale
 // preview can't write old "before" values.
@@ -21,6 +23,7 @@ export async function applyPriceList(c: Cols, s: ClientSession, ctx: CommandCtx,
     .toArray();
   const { changes, unchanged, unknown, outOfRange } = diffPriceList(input.list, products.map((p) => ({ sku: p._id, name: p.name, price: p.price })));
   if (outOfRange.length) throw new DomainError("PRICE_OUT_OF_RANGE", `Demo limit: prices can move ${PRICE_RANGE_TEXT} (${outOfRange.slice(0, 3).join(", ")})`, 400);
+  if (changes.filter((ch) => ch.after.name !== ch.before.name).length > MAX_RENAMES) throw new DomainError("TOO_MANY_RENAMES", `Demo limit: ${MAX_RENAMES} renamed products per price list`, 400);
   if (add.length > MAX_NEW_PRODUCTS) throw new DomainError("TOO_MANY_NEW_PRODUCTS", `Demo limit: ${MAX_NEW_PRODUCTS} new products per price list`, 400);
   const listed = new Map(input.list.items.map((i) => [i.sku, i]));
   const notNew = add.filter((a) => !unknown.includes(a.sku) || add.filter((b) => b.sku === a.sku).length > 1);

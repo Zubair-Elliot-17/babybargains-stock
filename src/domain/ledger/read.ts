@@ -83,6 +83,7 @@ export async function findRecall(db: Db, rawCode: string): Promise<RecallView | 
 // "Did you mean" candidates: same prefix, then shared leading characters.
 export async function suggestBatchCodes(db: Db, rawCode: string, limit = 5): Promise<string[]> {
   const code = normaliseBatchCode(rawCode);
+  if (code.length > 40) return []; // no label is this long, and each character would cost a query
   for (let n = code.length; n >= 2; n--) {
     const found = await cols(db).batches.distinct("batchCode", { batchCode: { $regex: `^${escapeRegex(code.slice(0, n))}` } });
     if (found.length) return found.sort().slice(0, limit);
