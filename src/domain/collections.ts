@@ -85,7 +85,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.salesDays.createIndex({ branchId: 1, day: 1 }, { unique: true }),
     c.rateLimits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     c.commandLog.createIndex({ origin: 1 }),
-    // One OPEN stocktake per branch (team stocktakes are deferred, see TODOS.md).
+    // One OPEN stocktake per branch; a team counts into the same one.
     c.stocktakes.createIndex({ branchId: 1 }, { unique: true, partialFilterExpression: { status: "OPEN" }, name: "one_open_per_branch" }),
     c.stocktakes.createIndex({ branchId: 1, status: 1 }),
     c.stocktakes.createIndex({ status: 1, submittedAt: -1 }),

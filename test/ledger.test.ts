@@ -3,8 +3,7 @@ import { cols } from "@/domain/collections";
 import { InsufficientStock } from "@/domain/errors";
 import { checkLedgerInvariants, findRecall, projectionDiff, rebuildProjection } from "@/domain/ledger/read";
 import { quarantineBatch, receiveStock, recordSale, runCommand, transferStock } from "@/domain/ledger/write";
-import { migrate } from "@/seed/apply";
-import { freshDb } from "./helpers";
+import { clearDb, freshDb } from "./helpers";
 import { COT, NEW, OLD, TOY, TOYB, buildWorld, ctx, runner } from "./world";
 
 let t: Awaited<ReturnType<typeof freshDb>>;
@@ -13,8 +12,7 @@ let run: ReturnType<typeof runner>;
 beforeAll(async () => (t = await freshDb()));
 afterAll(() => t.close());
 beforeEach(async () => {
-  await t.db.dropDatabase();
-  await migrate(t.db);
+  await clearDb(t.db);
   await buildWorld(t.db);
   run = runner(t.client, t.db);
   await run((c, s, k) => receiveStock(c, s, k, { branchId: "BR-A", sku: COT, batchId: OLD, qty: 2 }));

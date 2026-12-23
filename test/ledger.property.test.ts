@@ -4,8 +4,7 @@ import { DomainError } from "@/domain/errors";
 import { cols } from "@/domain/collections";
 import { checkLedgerInvariants, computeStocktakePlan, listTransferSuggestions, projectionDiff } from "@/domain/ledger/read";
 import { acceptTransferSuggestion, approveStocktake, openStocktake, quarantineBatch, receiveStock, receiveTransfer, recordSale, saveCountLine, submitStocktake, transferStock } from "@/domain/ledger/write";
-import { migrate } from "@/seed/apply";
-import { freshDb } from "./helpers";
+import { clearDb, freshDb } from "./helpers";
 import { COT, NEW, OLD, TOY, TOYB, buildWorld, runner } from "./world";
 
 let t: Awaited<ReturnType<typeof freshDb>>;
@@ -34,8 +33,7 @@ describe("ledger properties", () => {
   it("random command sequences keep every invariant and an exact projection", async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(command, { minLength: 1, maxLength: 25 }), async (cmds) => {
-        await t.db.dropDatabase();
-        await migrate(t.db);
+        await clearDb(t.db);
         await buildWorld(t.db);
         await cols(t.db).stockPolicies.insertMany(policies());
         const run = runner(t.client, t.db);
@@ -85,8 +83,7 @@ describe("transfer accept properties", () => {
     let accepted = 0;
     await fc.assert(
       fc.asyncProperty(fc.array(transferStep, { minLength: 1, maxLength: 15 }), async (steps) => {
-        await t.db.dropDatabase();
-        await migrate(t.db);
+        await clearDb(t.db);
         await buildWorld(t.db);
         await cols(t.db).stockPolicies.insertMany(policies());
         const run = runner(t.client, t.db);
@@ -136,8 +133,7 @@ describe("stocktake properties", () => {
     let quarantined = 0;
     await fc.assert(
       fc.asyncProperty(fc.array(stocktakeStep, { minLength: 1, maxLength: 20 }), fc.constantFrom("zero" as const, "leave" as const), async (steps, uncounted) => {
-        await t.db.dropDatabase();
-        await migrate(t.db);
+        await clearDb(t.db);
         await buildWorld(t.db);
         const run = runner(t.client, t.db);
         await run((c, ss, k) => receiveStock(c, ss, k, { branchId: "BR-A", sku: TOY, batchId: TOYB, qty: 3 }));

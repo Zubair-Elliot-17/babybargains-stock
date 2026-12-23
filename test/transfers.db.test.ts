@@ -5,8 +5,8 @@ import { checkLedgerInvariants, listTransferSuggestions, loadTransferInputs, pro
 import { acceptTransferSuggestion, openStocktake, quarantineBatch, receiveStock, receiveTransfer, recordSale, saveCountLine, submitStocktake, transferStock } from "@/domain/ledger/write";
 import { IN_TRANSIT } from "@/domain/ledger/transfers";
 import { suggestOrderLines } from "@/domain/ledger/orders";
-import { migrate, resetDemo } from "@/seed/apply";
-import { freshDb } from "./helpers";
+import { resetDemo } from "@/seed/apply";
+import { clearDb, freshDb } from "./helpers";
 import { COT, NEW, OLD, TOY, TOYB, buildWorld, ctx, runner } from "./world";
 
 let t: Awaited<ReturnType<typeof freshDb>>;
@@ -16,8 +16,7 @@ const DAY = 86_400_000;
 beforeAll(async () => (t = await freshDb()));
 afterAll(() => t.close());
 beforeEach(async () => {
-  await t.db.dropDatabase();
-  await migrate(t.db);
+  await clearDb(t.db);
   await buildWorld(t.db);
   run = runner(t.client, t.db);
   const policy = (branchId: string, sku: string, reorderPoint: number) =>
@@ -204,6 +203,7 @@ describe("accepting a suggestion", () => {
   });
 
   it("reads only through indexes", async () => {
+    await t.db.command({ planCacheClear: "stockMovements" }); // clearDb keeps plans cached by earlier tests
     await t.db.command({ profile: 2 });
     try {
       await accept(3);
