@@ -1,57 +1,59 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { money } from "@/lib/format";
 import { postCommand } from "@/lib/postCommand";
 import { enterPick, searchProducts } from "@/lib/productSearch";
+import { EMPTY_SALE, saleStore, type Line } from "./saleStore";
 import { SearchResults } from "./SearchResults";
 import styles from "./count.module.css";
 
 type SaleProduct = { sku: string; name: string; price: number };
-type Line = { sku: string; name: string; price: number; qty: number; short?: boolean };
 
 // Till-style basket (design D23): search, quantity, add; one sale posts every line FIFO or none.
-export function SaleScreen({ products }: { products: SaleProduct[] }) {
-  const id = useRef(crypto.randomUUID());
+export function SaleScreen({ products, owner }: { products: SaleProduct[]; owner: string }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [basket, setBasket] = useState<Line[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [locked, setLocked] = useState(false); // outcome unknown: only an identical resend is allowed
+  const store = saleStore(owner);
+  const sale = useSyncExternalStore(store.subscribe, store.get, () => EMPTY_SALE);
+  const { basket, locked, notice } = sale; // locked: outcome unknown, only an identical resend is allowed
+  // A reload mid-request restores locked with no answer to show.
+  const error = sale.error ?? (locked && !busy ? "No answer yet. It may have been saved: send again to check." : undefined);
   const total = basket.reduce((n, l) => n + l.qty * l.price, 0);
 
   const matches = useMemo(() => searchProducts(products, query), [query, products]);
 
+  const edit = (next: (b: Line[]) => Line[]) => {
+    const now = store.get();
+    if (!now.locked) store.set({ id: now.id || crypto.randomUUID(), basket: next(now.basket), locked: false });
+  };
+
   function add(p: SaleProduct) {
     if (locked) return;
-    setBasket((b) => (b.some((l) => l.sku === p.sku) ? b.map((l) => (l.sku === p.sku ? { ...l, qty: Math.min(999, l.qty + 1), short: false } : l)) : [...b, { ...p, qty: 1 }]));
+    edit((b) => (b.some((l) => l.sku === p.sku) ? b.map((l) => (l.sku === p.sku ? { ...l, qty: Math.min(999, l.qty + 1), short: false } : l)) : [...b, { ...p, qty: 1 }]));
     setQuery("");
-    setNotice(null);
-    setError(null);
     searchRef.current?.focus();
   }
 
   const setQty = (sku: string, qty: number) =>
-    !locked && setBasket((b) => (qty <= 0 ? b.filter((l) => l.sku !== sku) : b.map((l) => (l.sku === sku ? { ...l, qty: Math.min(999, qty), short: false } : l))));
+    edit((b) => (qty <= 0 ? b.filter((l) => l.sku !== sku) : b.map((l) => (l.sku === sku ? { ...l, qty: Math.min(999, qty), short: false } : l))));
 
   async function record() {
     setBusy(true);
-    setError(null);
-    const r = await postCommand<{ total: number }>("/api/sales", { lines: basket.map((l) => ({ sku: l.sku, qty: l.qty })) }, id);
+    const sent = store.get();
+    store.set({ ...sent, locked: true, error: undefined }); // saved as unknown before sending, in case we never hear back
+    const id = { current: sent.id };
+    const r = await postCommand<{ total: number }>("/api/sales", { lines: sent.basket.map((l) => ({ sku: l.sku, qty: l.qty })) }, id);
     setBusy(false);
-    setLocked("error" in r && !!r.unknown);
+    if (store.get().id !== sent.id) return; // already settled by a resend from a reopened screen
     if ("error" in r) {
       // Short stock refuses the whole sale; mark every short line (no quantities: the count stays blind).
-      if (r.code === "INSUFFICIENT_STOCK" && Array.isArray(r.details)) {
-        const short = new Set((r.details as { sku: string }[]).map((d) => d.sku));
-        setBasket((b) => b.map((l) => ({ ...l, short: short.has(l.sku) })));
-      }
-      return setError(r.error);
+      const short = new Set(r.code === "INSUFFICIENT_STOCK" && Array.isArray(r.details) ? (r.details as { sku: string }[]).map((d) => d.sku) : null);
+      const lines = short.size ? sent.basket.map((l) => ({ ...l, short: short.has(l.sku) })) : sent.basket;
+      return store.set({ id: id.current, basket: lines, locked: !!r.unknown, error: r.error });
     }
-    setNotice(`Sale recorded · ${money(r.result.total)}`);
-    setBasket([]);
+    store.set({ ...EMPTY_SALE, notice: `Sale recorded · ${money(r.result.total)}` });
     searchRef.current?.focus();
   }
 

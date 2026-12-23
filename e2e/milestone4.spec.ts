@@ -176,3 +176,44 @@ test("@phone product search says how many match, or that none do", async ({ page
   await expect(page.getByRole("status").filter({ hasText: /^\d+ match/ })).toBeVisible();
   await expect(page.getByRole("list", { name: "Matching products" }).getByRole("button").first()).toBeVisible();
 });
+
+test("@phone the basket survives a tab switch and a reload, locked after an unknown result", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Clerk" }).click();
+  await page.getByLabel("Branch").selectOption({ label: "Leeds Kirkgate" });
+  await page.getByRole("button", { name: "Start counting" }).click();
+  await page.waitForURL(/\/count$/);
+  const tabs = page.getByRole("navigation", { name: "Clerk" });
+  await tabs.getByRole("link", { name: "Record sale" }).click();
+  const search = page.getByLabel("Scan or search product");
+  await search.fill("PRAM-ROAMCITYPRAM-GRAPHITE");
+  await search.press("Enter");
+
+  const ids: string[] = [];
+  await page.route("**/api/sales", (route) => {
+    ids.push(route.request().postDataJSON().commandId);
+    return route.fulfill({ status: 500, json: {} });
+  });
+  await page.getByRole("button", { name: /^Record sale £/ }).click();
+  await expect(page.getByRole("button", { name: /^Send again/ })).toBeVisible();
+
+  await tabs.getByRole("link", { name: "Count" }).click();
+  await page.waitForURL(/\/count$/);
+  await tabs.getByRole("link", { name: "Record sale" }).click();
+  await expect(page.getByLabel(/^Quantity of Roam City Pram/)).toHaveText("1");
+  await page.reload();
+  await expect(search).toBeDisabled();
+  await page.getByRole("button", { name: /^Send again/ }).click();
+  await expect.poll(() => ids.length).toBe(2);
+  expect(ids[1]).toBe(ids[0]);
+
+  // Signing out drops it.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Clerk" }).click();
+  await page.getByLabel("Branch").selectOption({ label: "Leeds Kirkgate" });
+  await page.getByRole("button", { name: "Start counting" }).click();
+  await page.waitForURL(/\/count$/);
+  await tabs.getByRole("link", { name: "Record sale" }).click();
+  await expect(page.getByText(/^Scan a label or type/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sale" })).toHaveCount(0);
+});
