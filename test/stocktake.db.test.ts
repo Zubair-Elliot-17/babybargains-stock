@@ -454,3 +454,35 @@ describe("resume key", () => {
     expect((await open()).result.resumeNonce).toBe(a.resumeNonce);
   });
 });
+
+describe("two submitted stocktakes at one branch", () => {
+  const countedAndSubmitted = async (lineCount: number) => {
+    const st = (await open()).result;
+    await count(st._id, TOY, lineCount);
+    await run((c, s, k) => submitStocktake(c, s, k, { stocktakeId: st._id, sid: "clerk-1", uncounted: "leave" }));
+    return st._id;
+  };
+  const approve = async (stocktakeId: string) => {
+    const plan = await computeStocktakePlan(cols(t.db), stocktakeId);
+    await run((c, s, k) => approveStocktake(c, s, k, { stocktakeId, acceptedKeys: plan.lines.map((l) => l.key) }));
+  };
+  const variances = async (id: string) => (await computeStocktakePlan(cols(t.db), id)).lines.map((l) => l.variance);
+
+  it.each([["older first", 0, 1], ["newer first", 1, 0]])("the same shortage is taken off once (%s)", async (_name, first, second) => {
+    const ids = [await countedAndSubmitted(2), await countedAndSubmitted(2)]; // system says 4, shelf has 2
+    await approve(ids[first]);
+    await approve(ids[second]);
+    expect(await onHand(TOYB)).toBe(2);
+    // Each approved review still shows what it did: the first moved stock, the second nothing.
+    expect(await variances(ids[first])).toEqual([-2]);
+    expect(await variances(ids[second])).toEqual([0]);
+    expect(await projectionDiff(t.db)).toEqual([]);
+  });
+
+  it("a newer count that finds a further loss still applies after the older one", async () => {
+    const ids = [await countedAndSubmitted(3), await countedAndSubmitted(2)];
+    await approve(ids[0]);
+    await approve(ids[1]);
+    expect(await onHand(TOYB)).toBe(2);
+  });
+});
