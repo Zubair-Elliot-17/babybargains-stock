@@ -149,6 +149,16 @@ h2 {
   white-space: nowrap;
 }
 
+/* A hidden table otherwise lays out as wide as its content (WebKit: its unwrapped caption). */
+.sr-only > table {
+  width: 1px;
+  table-layout: fixed;
+}
+
+.sr-only > table > caption {
+  white-space: normal;
+}
+
 button,
 input,
 select {
