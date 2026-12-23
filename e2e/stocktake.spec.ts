@@ -12,7 +12,7 @@ async function signInClerk(page: Page, branch = "Leeds Kirkgate") {
 
 async function findAndChoose(page: Page, text: string) {
   await page.getByLabel("Scan or search product").fill(text);
-  await page.getByRole("option").first().click();
+  await page.getByRole("list", { name: "Matching products" }).getByRole("button").first().click();
 }
 
 test("@phone clerk counts blind, repeats a product, and submits", async ({ page }, info) => {

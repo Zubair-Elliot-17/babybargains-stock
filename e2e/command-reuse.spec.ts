@@ -70,7 +70,7 @@ test("a count line the server already holds counts as saved", async ({ page }) =
   try {
     await page.route(/\/api\/stocktakes\/.+\/lines$/, (route) => route.fulfill({ status: 409, json: { error: reused } }));
     await page.getByLabel("Scan or search product").fill("Dreamtime");
-    await page.getByRole("option").first().click();
+    await page.getByRole("list", { name: "Matching products" }).getByRole("button").first().click();
     await page.getByRole("button", { name: "Save count" }).click();
     await expect(page.getByText(/^Saved · Dreamtime Cot 120/)).toBeVisible();
     await expect(page.getByText(/1 of \d+ products counted/)).toBeVisible();

@@ -35,7 +35,7 @@ test("@phone clerk records a sale and sees short lines marked without system qua
 
   const search = page.getByLabel("Scan or search product");
   await search.fill("Roam City Pram");
-  await page.getByRole("option").first().click();
+  await page.getByRole("list", { name: "Matching products" }).getByRole("button").first().click();
   await expect(page.getByRole("button", { name: /^Record sale £/ })).toBeEnabled();
 
   // Short stock refuses the whole sale (server response mocked): the line says what the system holds.
@@ -43,7 +43,7 @@ test("@phone clerk records a sale and sees short lines marked without system qua
     route.fulfill({ status: 409, json: { error: { code: "INSUFFICIENT_STOCK", message: "x", details: [{ sku: "PRAM-ROAMCITYPRAM-GRAPHITE" }] } } }),
   );
   await search.fill("Roam City Pram · Graphite");
-  await page.getByRole("option").first().click(); // second unit of the same line, or a new line
+  await page.getByRole("list", { name: "Matching products" }).getByRole("button").first().click(); // second unit of the same line, or a new line
   await page.getByRole("button", { name: /^Record sale £/ }).click();
   await expect(page.getByText("Not enough on record")).toBeVisible();
   await page.unrouteAll();
@@ -53,7 +53,7 @@ test("@phone clerk records a sale and sees short lines marked without system qua
   while (await minus.count()) await minus.first().click();
   const name = await inStockAtLeeds();
   await search.fill(name);
-  await page.getByRole("option").filter({ hasText: name }).first().click();
+  await page.getByRole("list", { name: "Matching products" }).getByRole("button").filter({ hasText: name }).first().click();
   const record = page.getByRole("button", { name: /^Record sale £/ });
   const label = await record.innerText();
   await record.click();
@@ -160,4 +160,19 @@ test("@phone a scanner's Enter adds the sale line and clears the box", async ({ 
   await search.press("Enter");
   await expect(search).toHaveValue("");
   await expect(page.getByLabel(/^Quantity of Roam City Pram/)).toHaveText("1");
+});
+
+test("@phone product search says how many match, or that none do", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Clerk" }).click();
+  await page.getByLabel("Branch").selectOption({ label: "Leeds Kirkgate" });
+  await page.getByRole("button", { name: "Start counting" }).click();
+  await page.waitForURL(/\/count$/);
+  await page.goto("/sale");
+  const search = page.getByLabel("Scan or search product");
+  await search.fill("zzzz");
+  await expect(page.getByRole("status").filter({ hasText: "No product matches “zzzz”" })).toBeVisible();
+  await search.fill("Dreamtime");
+  await expect(page.getByRole("status").filter({ hasText: /^\d+ match/ })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Matching products" }).getByRole("button").first()).toBeVisible();
 });

@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { money } from "@/lib/format";
 import { postCommand } from "@/lib/postCommand";
 import { enterPick, searchProducts } from "@/lib/productSearch";
+import { SearchResults } from "./SearchResults";
 import styles from "./count.module.css";
 
 type SaleProduct = { sku: string; name: string; price: number };
@@ -21,7 +22,7 @@ export function SaleScreen({ products }: { products: SaleProduct[] }) {
   const [locked, setLocked] = useState(false); // outcome unknown: only an identical resend is allowed
   const total = basket.reduce((n, l) => n + l.qty * l.price, 0);
 
-  const matches = useMemo(() => searchProducts(products, query).slice(0, 8), [query, products]);
+  const matches = useMemo(() => searchProducts(products, query), [query, products]);
 
   function add(p: SaleProduct) {
     if (locked) return;
@@ -61,18 +62,7 @@ export function SaleScreen({ products }: { products: SaleProduct[] }) {
         <label htmlFor="sale-search" className="sr-only">Scan or search product</label>
         <input id="sale-search" ref={searchRef} className="input" placeholder="Scan or search product" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { const p = e.key === "Enter" && enterPick(products, e.currentTarget.value); if (p) add(p); }} autoComplete="off" disabled={locked} />
       </div>
-      {matches.length > 0 && (
-        <ul className={styles.results} role="listbox" aria-label="Matching products">
-          {matches.map((p) => (
-            <li key={p.sku}>
-              <button role="option" aria-selected={false} className={styles.result} onClick={() => add(p)}>
-                <span>{p.name}</span>
-                <span className="mono">{money(p.price)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <SearchResults query={query} matches={matches} detail={(p) => money(p.price)} onPick={add} />
       {notice && <p className={styles.notice} role="status">{notice}</p>}
 
       {basket.length === 0 ? (

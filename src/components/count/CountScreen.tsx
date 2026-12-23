@@ -10,6 +10,7 @@ import { enterPick, searchProducts } from "@/lib/productSearch";
 import { browserDeps, createCountQueue, myDevice, type QueueSnapshot, type SentResult } from "./countQueue";
 import { SAVE_COPY_EVENT } from "./OfflineCopy";
 import { Scanner } from "./Scanner";
+import { SearchResults } from "./SearchResults";
 import { SyncBadge, syncAnnouncement } from "./SyncBadge";
 import { TeamStatus, useTeam, waitingText, type Member } from "./Team";
 import styles from "./count.module.css";
@@ -80,7 +81,7 @@ export function CountScreen(props: {
   const countedSkus = useMemo(() => new Set([...counts.values()].map((c) => c.sku).concat(teamSkus ?? props.countedByTeam)), [counts, teamSkus, props.countedByTeam]);
   const uncounted = props.products.filter((p) => !countedSkus.has(p.sku));
 
-  const matches = useMemo(() => searchProducts(props.products, query).slice(0, 8), [query, props.products]);
+  const matches = useMemo(() => searchProducts(props.products, query), [query, props.products]);
 
   useEffect(() => {
     // Lines the server already holds (a timed-out save that arrived) leave the queue; the rest start sending.
@@ -268,18 +269,7 @@ export function CountScreen(props: {
               <button className="btn" onClick={() => setScanning(true)} aria-label="Scan with camera">Scan</button>
             )}
           </div>
-          {matches.length > 0 && (
-            <ul className={styles.results} role="listbox" aria-label="Matching products">
-              {matches.map((p) => (
-                <li key={p.sku}>
-                  <button role="option" aria-selected={false} className={styles.result} onClick={() => choose(p)}>
-                    <span>{p.name}</span>
-                    <span className="mono">{p.sku}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <SearchResults query={query} matches={matches} detail={(p) => p.sku} onPick={choose} />
 
           {product ? (
             <section className={styles.item} aria-label="Count this product">
