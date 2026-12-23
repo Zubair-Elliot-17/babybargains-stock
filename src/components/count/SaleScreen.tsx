@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { money } from "@/lib/format";
 import { postCommand } from "@/lib/postCommand";
+import { enterPick, searchProducts } from "@/lib/productSearch";
 import styles from "./count.module.css";
 
 type SaleProduct = { sku: string; name: string; price: number };
@@ -20,11 +21,7 @@ export function SaleScreen({ products }: { products: SaleProduct[] }) {
   const [locked, setLocked] = useState(false); // outcome unknown: only an identical resend is allowed
   const total = basket.reduce((n, l) => n + l.qty * l.price, 0);
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return products.filter((p) => p.sku.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)).slice(0, 8);
-  }, [query, products]);
+  const matches = useMemo(() => searchProducts(products, query).slice(0, 8), [query, products]);
 
   function add(p: SaleProduct) {
     if (locked) return;
@@ -62,7 +59,7 @@ export function SaleScreen({ products }: { products: SaleProduct[] }) {
       <h1 className="sr-only">Record sale</h1>
       <div className={styles.searchBar}>
         <label htmlFor="sale-search" className="sr-only">Scan or search product</label>
-        <input id="sale-search" ref={searchRef} className="input" placeholder="Scan or search product" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" disabled={locked} />
+        <input id="sale-search" ref={searchRef} className="input" placeholder="Scan or search product" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { const p = e.key === "Enter" && enterPick(products, e.currentTarget.value); if (p) add(p); }} autoComplete="off" disabled={locked} />
       </div>
       {matches.length > 0 && (
         <ul className={styles.results} role="listbox" aria-label="Matching products">

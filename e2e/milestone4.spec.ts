@@ -147,3 +147,17 @@ test("analytics charts each have a name and their data as a table beside them", 
   // KPI sparkline is decorative: the tile's change chip states the trend.
   await expect(page.locator("dl svg[aria-hidden]").first()).toBeAttached();
 });
+
+test("@phone a scanner's Enter adds the sale line and clears the box", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Clerk" }).click();
+  await page.getByLabel("Branch").selectOption({ label: "Leeds Kirkgate" });
+  await page.getByRole("button", { name: "Start counting" }).click();
+  await page.waitForURL(/\/count$/);
+  await page.goto("/sale");
+  const search = page.getByLabel("Scan or search product");
+  await search.fill("PRAM-ROAMCITYPRAM-GRAPHITE");
+  await search.press("Enter");
+  await expect(search).toHaveValue("");
+  await expect(page.getByLabel(/^Quantity of Roam City Pram/)).toHaveText("1");
+});

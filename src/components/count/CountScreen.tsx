@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type { ClerkProduct, CountView } from "@/domain/ledger/read";
 import { countKey, foldCounts } from "@/domain/ledger/stocktake";
 import { count as plural } from "@/lib/plural";
+import { enterPick, searchProducts } from "@/lib/productSearch";
 import { browserDeps, createCountQueue, myDevice, type QueueSnapshot, type SentResult } from "./countQueue";
 import { SAVE_COPY_EVENT } from "./OfflineCopy";
 import { Scanner } from "./Scanner";
@@ -79,11 +80,7 @@ export function CountScreen(props: {
   const countedSkus = useMemo(() => new Set([...counts.values()].map((c) => c.sku).concat(teamSkus ?? props.countedByTeam)), [counts, teamSkus, props.countedByTeam]);
   const uncounted = props.products.filter((p) => !countedSkus.has(p.sku));
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return props.products.filter((p) => p.sku.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)).slice(0, 8);
-  }, [query, props.products]);
+  const matches = useMemo(() => searchProducts(props.products, query).slice(0, 8), [query, props.products]);
 
   useEffect(() => {
     // Lines the server already holds (a timed-out save that arrived) leave the queue; the rest start sending.
@@ -261,6 +258,10 @@ export function CountScreen(props: {
               placeholder="Scan or search product"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                const p = e.key === "Enter" && enterPick(props.products, e.currentTarget.value);
+                if (p) choose(p);
+              }}
               autoComplete="off"
             />
             {canScan && (
