@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { MongoClient } from "mongodb";
 
 // A clothing product Leeds holds at least 2 sellable units of (ACTIVE batches), read from the e2e database.
@@ -232,4 +232,67 @@ test("all-branches stock names the low branches, and an empty search says so", a
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Stock · ${branch}`);
   await page.goto("/stock?q=zzzz");
   await expect(page.getByRole("cell", { name: "No products match “zzzz”." })).toBeVisible();
+});
+
+async function clerkAtSale(page: Page) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Clerk" }).click();
+  await page.getByLabel("Branch").selectOption({ label: "Leeds Kirkgate" });
+  await page.getByRole("button", { name: "Start counting" }).click();
+  await page.waitForURL(/\/count$/);
+  await page.getByRole("navigation", { name: "Clerk" }).getByRole("link", { name: "Record sale" }).click();
+  await page.waitForURL(/\/sale$/);
+}
+
+async function scan(page: Page, code: string) {
+  await page.keyboard.type(code);
+  await page.keyboard.press("Enter");
+}
+
+test("@phone scans keep working after an unmatched code and after a recorded sale", async ({ page }) => {
+  await clerkAtSale(page);
+  const search = page.getByLabel("Scan or search product");
+  await search.focus();
+  await scan(page, "PRAM-NOPE"); // not ours: stays selected, so the next scan replaces it
+  await scan(page, "PRAM-ROAMCITYPRAM-GRAPHITE");
+  await expect(page.getByLabel(/^Quantity of Roam City Pram/)).toHaveText("1");
+  await page.route("**/api/sales", (route) => route.fulfill({ json: { result: { total: 100 } } }));
+  await page.getByRole("button", { name: /^Record sale £/ }).click();
+  await expect(page.getByText("Sale recorded · £1.00")).toBeVisible();
+  await expect(search).toBeFocused();
+});
+
+test("@phone a sale in flight can't be sent twice, and a refused resend stays locked until sign-in warns", async ({ page }) => {
+  await clerkAtSale(page);
+  await page.getByLabel("Scan or search product").focus();
+  await scan(page, "PRAM-ROAMCITYPRAM-GRAPHITE");
+
+  let answer!: () => void;
+  const held = new Promise<void>((r) => (answer = r));
+  const ids: string[] = [];
+  await page.route("**/api/sales", async (route) => {
+    ids.push(route.request().postDataJSON().commandId);
+    if (ids.length > 1) return route.fulfill({ status: 403, json: { error: { code: "FORBIDDEN", message: "Sign in to continue" } } });
+    await held;
+    await route.fulfill({ status: 500, json: {} });
+  });
+  await page.getByRole("button", { name: /^Record sale £/ }).click();
+  const tabs = page.getByRole("navigation", { name: "Clerk" });
+  await tabs.getByRole("link", { name: "Count" }).click();
+  await page.waitForURL(/\/count$/);
+  await tabs.getByRole("link", { name: "Record sale" }).click();
+  await expect(page.getByRole("button", { name: "Recording…" })).toBeDisabled();
+  answer();
+
+  const again = page.getByRole("button", { name: /^Send again/ });
+  await again.click();
+  await expect(page.getByRole("alert").filter({ hasText: "may already be recorded" })).toBeVisible();
+  await expect(again).toBeEnabled();
+  await expect(page.getByLabel("Scan or search product")).toBeDisabled();
+  expect(ids).toEqual([ids[0], ids[0]]);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await clerkAtSale(page);
+  await expect(page.getByRole("alert").filter({ hasText: "An unconfirmed sale was cleared at sign-in" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sale" })).toHaveCount(0);
 });
