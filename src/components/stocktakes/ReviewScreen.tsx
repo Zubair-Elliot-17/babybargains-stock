@@ -53,7 +53,8 @@ export function ReviewScreen(props: {
 
   const flagged = props.lines.filter((l) => l.flagged);
   const small = props.lines.filter((l) => !l.flagged && l.variance !== 0);
-  const matched = props.lines.filter((l) => l.variance === 0 && !l.flagged).length;
+  const replaced = props.lines.filter((l) => l.superseded && !l.flagged); // flagged ones carry the note in their row
+  const matched = props.lines.filter((l) => l.variance === 0 && !l.flagged && !l.superseded).length;
   const allAccepted = flagged.every((l) => accepted.has(l.key));
   const reviewable = props.status === "SUBMITTED" && !result;
   // Quarantined units never reach on-hand stock, so they don't move the net.
@@ -140,6 +141,7 @@ export function ReviewScreen(props: {
       )}
 
       {matched > 0 && <p className={styles.meta}>{count(matched, "line")} {matched === 1 ? "matches" : "match"} the system exactly.</p>}
+      {replaced.length > 0 && <p className={styles.meta}>Replaced by a newer count, no change: {replaced.map((l) => l.productName).join(", ")}.</p>}
       {props.lines.length === 0 && <p className={styles.empty}>No lines were counted.</p>}
 
       {reviewable && (

@@ -62,7 +62,7 @@ export async function handleCommand<I extends { commandId: string }, T>(
   const requestId = randomUUID();
   let session: Session | null = null;
   let commandId: string | undefined;
-  let giveBack: (() => Promise<void>) | undefined;
+  const spent: string[] = []; // rate-limit buckets this command used up
   try {
     session = requireRole(await currentSession(), opts.role);
     const raw: unknown = await req.json();
@@ -79,13 +79,10 @@ export async function handleCommand<I extends { commandId: string }, T>(
     }
     opts.precheck?.(input);
     const ip = clientIp(req);
-    const ipKey = ip ? hashIp(ip) : null;
-    const spentAt = Date.now();
-    const { sid } = session;
-    giveBack = () => refund(db, sid, ipKey, opts.actionClass, spentAt);
-    if (ipKey) await consumeIp(db, ipKey, opts.actionClass, spentAt); // first, so a refusal here doesn't spend the session's budget
-    await consume(db, session.sid, opts.actionClass, spentAt);
-
+    // First, so a refusal here doesn't spend the session's budget.
+    const ipBucket = ip ? await consumeIp(db, hashIp(ip), opts.actionClass) : null;
+    if (ipBucket) spent.push(ipBucket);
+    spent.push(await consume(db, session.sid, opts.actionClass));
     const ctx: CommandCtx = { commandId, actor: `${session.role}:${session.sid.slice(0, 8)}`, origin: "visitor", fingerprint };
     const { result, replayed } = await runCommand(client, db, opts.name, ctx, (c, s) => opts.run(c, s, ctx, input, session!));
     logCommand({ requestId, role: session.role, branchId: session.branchId, command: opts.name, commandId, outcome: replayed ? "replayed" : "ok", ms: Date.now() - started });
@@ -100,7 +97,7 @@ export async function handleCommand<I extends { commandId: string }, T>(
     });
     if (!known) {
       console.error(err);
-      await giveBack?.().catch(() => {}); // best effort: the database may be what failed
+      await getDb().then((db) => refund(db, spent)).catch(() => {}); // best effort: the database may be what failed
     }
     return errorResponse(err);
   }

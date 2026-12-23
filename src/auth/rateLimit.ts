@@ -10,24 +10,23 @@ export const IP_BUDGETS: Partial<Record<ActionClass, number>> = { quarantine: 3,
 
 const HOUR = 3_600_000;
 
-export async function consume(db: Db, sid: string, actionClass: ActionClass, now = Date.now()): Promise<void> {
-  await spend(db, `${sid}:${actionClass}`, BUDGETS[actionClass], now);
+// Both return the bucket they spent from, for `refund`.
+export async function consume(db: Db, sid: string, actionClass: ActionClass, now = Date.now()): Promise<string> {
+  return spend(db, `${sid}:${actionClass}`, BUDGETS[actionClass], now);
 }
 
 // ipKey: hashed client IP (see hashIp); classes without an IP budget are free.
-export async function consumeIp(db: Db, ipKey: string, actionClass: ActionClass, now = Date.now()): Promise<void> {
+export async function consumeIp(db: Db, ipKey: string, actionClass: ActionClass, now = Date.now()): Promise<string | null> {
   const limit = IP_BUDGETS[actionClass];
-  if (limit !== undefined) await spend(db, `ip:${ipKey}:${actionClass}`, limit, now);
+  return limit === undefined ? null : spend(db, `ip:${ipKey}:${actionClass}`, limit, now);
 }
 
 // Gives back what a command spent when it failed on our side.
-export async function refund(db: Db, sid: string, ipKey: string | null, actionClass: ActionClass, now: number): Promise<void> {
-  const bucket = Math.floor(now / HOUR);
-  const keys = [`${sid}:${actionClass}`, ...(ipKey && IP_BUDGETS[actionClass] !== undefined ? [`ip:${ipKey}:${actionClass}`] : [])];
-  await cols(db).rateLimits.updateMany({ _id: { $in: keys.map((k) => `${k}:${bucket}`) } }, { $inc: { count: -1 } });
+export async function refund(db: Db, buckets: string[]): Promise<void> {
+  if (buckets.length) await cols(db).rateLimits.updateMany({ _id: { $in: buckets } }, { $inc: { count: -1 } });
 }
 
-async function spend(db: Db, key: string, limit: number, now: number): Promise<void> {
+async function spend(db: Db, key: string, limit: number, now: number): Promise<string> {
   const bucket = Math.floor(now / HOUR);
   const doc = await cols(db).rateLimits.findOneAndUpdate(
     { _id: `${key}:${bucket}` },
@@ -35,4 +34,5 @@ async function spend(db: Db, key: string, limit: number, now: number): Promise<v
     { upsert: true, returnDocument: "after" },
   );
   if (doc && doc.count > limit) throw new RateLimited(new Date((bucket + 1) * HOUR));
+  return `${key}:${bucket}`;
 }

@@ -231,7 +231,7 @@ export async function rebuildProjection(db: Db): Promise<void> {
 
 export interface StocktakePlan {
   stocktake: Stocktake;
-  lines: (PlannedLine & { countedAt: Date; lateMs: number; productName: string; batchCode?: string; supplierId: string })[];
+  lines: (PlannedLine & { countedAt: Date; lateMs: number; superseded: boolean; productName: string; batchCode?: string; supplierId: string })[];
   counts: Map<string, EffectiveCount>;
 }
 
