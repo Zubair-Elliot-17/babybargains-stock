@@ -3,7 +3,6 @@ import { requireManagerPage } from "@/auth/session";
 import { cols } from "@/domain/collections";
 import { stockView } from "@/domain/ledger/insights";
 import { getDb } from "@/lib/db";
-import { lowBranches } from "@/lib/lowBranches";
 import styles from "@/components/manage/manage.module.css";
 
 export const metadata = { title: "Stock · BabyBargains Stock" };
@@ -18,7 +17,6 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const branchId = branches.some((b) => b._id === params.branch) ? params.branch : undefined;
   const rows = await stockView(db, { branchId, q: params.q, lowOnly: params.low === "1" });
   const low = rows.filter((r) => r.low).length;
-  const lowAt = branchId ? undefined : await lowBranches(db);
   const branchName = branches.find((b) => b._id === branchId)?.name;
   // Opens a supplier order for this branch with the low lines already suggested.
   const orderHref = (supplierId: string) => `/orders?branch=${encodeURIComponent(branchId ?? "")}&supplier=${encodeURIComponent(supplierId)}`;
@@ -79,7 +77,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                   {r.low && (branchId ? <span className="pill pill-warning">Low</span> : (
                     <span className={styles.lowAt}>
                       <span className="pill pill-warning">Low at</span>
-                      {branches.filter((b) => lowAt?.get(r.sku)?.has(b._id)).map((b) => (
+                      {branches.filter((b) => r.lowAt.includes(b._id)).map((b) => (
                         <Link key={b._id} className={styles.rowAction} href={`/stock?branch=${encodeURIComponent(b._id)}&low=1`}>{b.name}</Link>
                       ))}
                     </span>
