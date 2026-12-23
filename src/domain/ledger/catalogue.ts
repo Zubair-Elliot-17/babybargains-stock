@@ -1,7 +1,7 @@
 import type { ClientSession } from "mongodb";
 import type { Cols } from "../collections";
 import { DomainError, NotFound } from "../errors";
-import { diffPriceList, MAX_NEW_PRODUCTS, PRICE_RANGE_TEXT, type NewProduct, type PriceList } from "../suppliers/catalogue";
+import { diffPriceList, MAX_NEW_PRODUCTS, MAX_RENAMES, PRICE_RANGE_TEXT, type NewProduct, type PriceList } from "../suppliers/catalogue";
 import type { CommandCtx } from "./write";
 
 
