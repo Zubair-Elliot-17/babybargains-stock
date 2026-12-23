@@ -96,3 +96,30 @@ test("clerk sessions cannot approve and managers cannot count", async ({ request
   const res = await request.post("/api/stocktakes/anything/approve", { data: { commandId: crypto.randomUUID(), acceptedKeys: [] } });
   expect(res.status()).toBe(403);
 });
+
+test("@phone a hardware scanner's Enter picks batch labels and reports unknown codes", async ({ page }) => {
+  await signInClerk(page, "Bristol Cabot");
+  await page.getByRole("button", { name: /Start stocktake|Resume stocktake/ }).click();
+  await page.waitForURL(/\/count\/ST-/);
+  const stocktakeId = page.url().split("/count/")[1];
+  try {
+    const search = page.getByLabel("Scan or search product");
+    const scan = async (code: string) => {
+      await page.keyboard.type(code);
+      await page.keyboard.press("Enter");
+    };
+    await search.focus();
+    await scan("Dreamtime Cot 120 · Oak");
+    const batch = page.getByLabel("Batch");
+    const label = (await batch.locator("option").first().innerText()).replace("Batch ", "");
+    await scan("XYZ-999");
+    await expect(page.getByRole("status").filter({ hasText: '"XYZ-999" is not in the catalogue' })).toBeVisible();
+    await scan(label); // replaces the unknown code
+    await expect(search).toHaveValue("");
+    await expect(batch.locator("option:checked")).toHaveText(`Batch ${label}`);
+  } finally {
+    // Leave no OPEN stocktake behind: it would hold Bristol out of the transfer specs.
+    const res = await page.request.post(`/api/stocktakes/${stocktakeId}/submit`, { data: { commandId: crypto.randomUUID(), uncounted: "leave" } });
+    expect(res.ok()).toBeTruthy();
+  }
+});

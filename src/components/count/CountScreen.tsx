@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import type { ClerkProduct, CountView } from "@/domain/ledger/read";
 import { countKey, foldCounts } from "@/domain/ledger/stocktake";
 import { count as plural } from "@/lib/plural";
-import { enterPick, searchProducts } from "@/lib/productSearch";
+import { enterPick, looksLikeSku, searchProducts } from "@/lib/productSearch";
 import { browserDeps, createCountQueue, myDevice, type QueueSnapshot, type SentResult } from "./countQueue";
 import { SAVE_COPY_EVENT } from "./OfflineCopy";
 import { Scanner } from "./Scanner";
@@ -144,7 +144,11 @@ export function CountScreen(props: {
     const p = bySku.get(raw) ?? props.products.find((x) => x.sku.toLowerCase() === raw.toLowerCase());
     if (p) return choose(p);
     const batch = batches?.find((b) => b.batchCode.toLowerCase() === raw.toLowerCase());
-    if (batch) return setBatchId(batch.batchId);
+    if (batch) {
+      setQuery("");
+      setNotice(null);
+      return setBatchId(batch.batchId);
+    }
     setQuery(raw);
     setNotice(`"${raw}" is not in the catalogue. Keep typing to search.`);
   }
@@ -260,8 +264,13 @@ export function CountScreen(props: {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                const p = e.key === "Enter" && enterPick(props.products, e.currentTarget.value);
-                if (p) choose(p);
+                const value = e.currentTarget.value;
+                if (e.key !== "Enter" || !value.trim()) return;
+                const p = enterPick(props.products, value);
+                if (p) return choose(p);
+                // Ambiguous typed text stays; anything else is a scan (batch label, or not in the catalogue).
+                if (looksLikeSku(props.products, value) || !searchProducts(props.products, value).length) onScan(value);
+                e.currentTarget.select(); // the next scan replaces it
               }}
               autoComplete="off"
             />
