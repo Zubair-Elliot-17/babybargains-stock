@@ -141,7 +141,7 @@ export function ReviewScreen(props: {
       )}
 
       {matched > 0 && <p className={styles.meta}>{count(matched, "line")} {matched === 1 ? "matches" : "match"} the system exactly.</p>}
-      {replaced.length > 0 && <p className={styles.meta}>Replaced by a newer count, no change: {replaced.map((l) => l.productName).join(", ")}.</p>}
+      {replaced.length > 0 && <p className={styles.meta}>Replaced by a newer count, no change: {replaced.map((l) => (l.batchCode ? `${l.productName} (${l.batchCode})` : l.productName)).join(", ")}.</p>}
       {props.lines.length === 0 && <p className={styles.empty}>No lines were counted.</p>}
 
       {reviewable && (
