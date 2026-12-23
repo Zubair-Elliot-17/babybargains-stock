@@ -63,3 +63,13 @@ test("@phone sign-in with no network shows the retry message and frees the butto
   await expect(page.getByRole("alert").filter({ hasText: "Couldn't sign in. Retry" })).toBeVisible();
   await expect(manager).toBeEnabled();
 });
+
+test("@phone the current nav item is scrolled into view, without moving the page", async ({ page }) => {
+  await signInManager(page);
+  for (const path of ["/trends", "/analytics", "/recall"]) {
+    await page.goto(path);
+    const current = page.getByRole("navigation", { name: "Main" }).locator('[aria-current="page"]');
+    await expect(current).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
+  }
+});
