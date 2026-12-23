@@ -53,8 +53,8 @@ export function SaleScreen({ products, owner }: { products: SaleProduct[]; owner
     const id = { current: sent.id };
     const r = await postCommand<{ total: number }>("/api/sales", { lines: sent.basket.map((l) => ({ sku: l.sku, qty: l.qty })) }, id);
     if (!("error" in r)) return store.set({ ...EMPTY_SALE, notice: `Sale recorded · ${money(r.result.total)}` });
-    // A resend refused for the session says nothing about the first send: stay locked on the same id.
-    if (sent.locked && r.code === "FORBIDDEN") return store.set({ ...sent, error: `${r.error}. The sale may already be recorded: check before ringing it again.` });
+    // A resend refused for the session, its id or the rate limit says nothing about the first send: stay locked on the same id.
+    if (sent.locked && ["FORBIDDEN", "COMMAND_ID_REUSED", "RATE_LIMITED"].includes(r.code ?? "")) return store.set({ ...sent, busy: false, error: `${r.error}. The sale may already be recorded: check before ringing it again.` });
     // Short stock refuses the whole sale; mark every short line (no quantities: the count stays blind).
     const short = new Set(r.code === "INSUFFICIENT_STOCK" && Array.isArray(r.details) ? (r.details as { sku: string }[]).map((d) => d.sku) : null);
     const lines = short.size ? sent.basket.map((l) => ({ ...l, short: short.has(l.sku) })) : sent.basket;

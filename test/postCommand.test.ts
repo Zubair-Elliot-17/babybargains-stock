@@ -27,3 +27,11 @@ describe("postCommand", () => {
     expect(id.current).not.toBe(second);
   });
 });
+
+it("keeps the id when a 200 can't be read, so a resend replays instead of running twice", async () => {
+  vi.stubGlobal("fetch", async () => new Response("<html>", { status: 200 }));
+  const id = { current: "cmd-1" };
+  expect(await postCommand("/x", {}, id)).toMatchObject({ unknown: true });
+  expect(id.current).toBe("cmd-1");
+  vi.unstubAllGlobals();
+});
