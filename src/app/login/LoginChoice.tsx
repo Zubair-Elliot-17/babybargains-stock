@@ -22,9 +22,9 @@ export function LoginChoice({ branches }: { branches: { id: string; name: string
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(role === "clerk" ? { role, branchId } : { role }),
-    });
-    const body = await res.json().catch(() => null);
-    if (!res.ok) {
+    }).catch(() => null); // no network: show the same retry message
+    const body = await res?.json().catch(() => null);
+    if (!res?.ok) {
       setError(body?.error?.message ?? "Couldn't sign in. Retry");
       setBusy(null);
       return;
