@@ -3,6 +3,7 @@ import { cols } from "@/domain/collections";
 import { analytics, stockView } from "@/domain/ledger/insights";
 import { cancelPurchaseOrder, createPurchaseOrder, receivePurchaseOrder } from "@/domain/ledger/orders";
 import { receiveStock, recordSale } from "@/domain/ledger/write";
+import { lowBranches } from "@/lib/lowBranches";
 import { migrate } from "@/seed/apply";
 import { freshDb } from "./helpers";
 import { COT, NEW, OLD, TOY, TOYB, buildWorld, runner } from "./world";
@@ -44,6 +45,20 @@ describe("stock view", () => {
     expect(rows[0]).toMatchObject({ sku: TOY, onHand: 8, reorderPoint: 5, low: true }); // BR-B has 1 < 3
     expect(await stockView(t.db, { lowOnly: true })).toHaveLength(1);
     expect(await stockView(t.db, { q: "cot" })).toEqual([expect.objectContaining({ sku: COT })]);
+  });
+});
+
+describe("low branches", () => {
+  it("names the branches behind each all-branches Low flag, agreeing with each branch's own view", async () => {
+    await run((c, s, k) => receiveStock(c, s, k, { branchId: "BR-B", sku: COT, batchId: NEW, qty: 5 }));
+    await cols(t.db).stockPolicies.insertOne({ _id: `BR-B:${COT}`, branchId: "BR-B", sku: COT, reorderPoint: 2, overstockWeeks: 8 });
+    await cols(t.db).batches.updateOne({ _id: NEW }, { $set: { status: "RECALLED" } }); // recalled stock doesn't count
+    const low = await lowBranches(t.db);
+    expect([...low].map(([sku, ids]) => [sku, [...ids]]).sort()).toEqual([[COT, ["BR-B"]], [TOY, ["BR-B"]]]);
+    for (const branchId of ["BR-A", "BR-B"]) {
+      const own = (await stockView(t.db, { branchId, lowOnly: true })).map((r) => r.sku).sort();
+      expect([...low].filter(([, ids]) => ids.has(branchId)).map(([sku]) => sku).sort()).toEqual(own);
+    }
   });
 });
 

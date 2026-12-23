@@ -217,3 +217,19 @@ test("@phone the basket survives a tab switch and a reload, locked after an unkn
   await expect(page.getByText(/^Scan a label or type/)).toBeVisible();
   await expect(page.getByRole("region", { name: "Sale" })).toHaveCount(0);
 });
+
+test("all-branches stock names the low branches, and an empty search says so", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: /Manager/ }).click();
+  await page.waitForURL(/\/recall/);
+  await page.goto("/stock?low=1");
+  const row = page.locator("tbody tr").first();
+  await expect(row).toContainText("Low at");
+  const link = row.getByRole("link").first();
+  const branch = await link.innerText();
+  await link.click();
+  await page.waitForURL(/\/stock\?branch=BR-[A-Z]+&low=1/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Stock · ${branch}`);
+  await page.goto("/stock?q=zzzz");
+  await expect(page.getByRole("cell", { name: "No products match “zzzz”." })).toBeVisible();
+});
