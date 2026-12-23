@@ -18,7 +18,7 @@ interface Adapter {
 const Sku = z.string().trim().min(1).max(80);
 // Printable names only: no control, zero-width or bidi characters (they'd hide or reorder text on every
 // screen), no combining marks (they stack over neighbouring rows). The price-list route uses the same.
-const PRINTABLE = /^(?:(?![\p{Default_Ignorable_Code_Point}\u2800])[\p{L}\p{N}\p{P}\p{S} ])+$/u; // some "letters" and symbols draw nothing
+const PRINTABLE = /^(?:(?![\p{Default_Ignorable_Code_Point}\u2800\u{1D159}])[\p{L}\p{N}\p{P}\p{S} ])+$/u; // some "letters" and symbols draw nothing
 const printable = (max: number) => z.string().transform((s) => s.normalize("NFC").trim()).pipe(z.string().min(1).max(max).regex(PRINTABLE, "letters, digits, spaces and punctuation only"));
 export const ProductName = printable(120);
 const Name = ProductName;
@@ -132,6 +132,7 @@ export function diffPriceList(list: PriceList, products: { sku: string; name: st
   }
   return { changes, unchanged, unknown, outOfRange };
 }
+export const MAX_RENAMES = 10; // a shared demo: one list can't rewrite the catalogue
 export const PRICE_RANGE_TEXT = "between half and double the current price";
 
 // Text of a price-list file -> the list, or what is wrong with it.

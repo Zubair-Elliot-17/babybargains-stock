@@ -4,7 +4,6 @@ import { DomainError, NotFound } from "../errors";
 import { diffPriceList, MAX_NEW_PRODUCTS, PRICE_RANGE_TEXT, type NewProduct, type PriceList } from "../suppliers/catalogue";
 import type { CommandCtx } from "./write";
 
-const MAX_RENAMES = 10; // a shared demo: one list can't rewrite the catalogue
 
 // Applies a supplier price list to that supplier's products (names and prices), once per list ref, and adds
 // the listed products the manager set up (`add`). Recomputes the diff inside the transaction, so a stale

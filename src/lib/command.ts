@@ -6,7 +6,7 @@ import { z } from "zod";
 import { consume, consumeIp, type ActionClass, refund } from "@/auth/rateLimit";
 import { COOKIE, hashIp, requireRole, verifySession, type Role, type Session } from "@/auth/session";
 import { cols, type Cols } from "@/domain/collections";
-import { DomainError } from "@/domain/errors";
+import { DomainError, RateLimited } from "@/domain/errors";
 import { assertSameCommand, runCommand, type CommandCtx } from "@/domain/ledger/write";
 import { logCommand } from "@/ops/log";
 import { getClient, getDb } from "./db";
@@ -95,10 +95,9 @@ export async function handleCommand<I extends { commandId: string }, T>(
       errorClass: err instanceof Error ? err.name : typeof err,
       errorCode: err instanceof DomainError ? err.code : undefined,
     });
-    if (!known) {
-      console.error(err);
-      await getDb().then((db) => refund(db, spent)).catch(() => {}); // best effort: the database may be what failed
-    }
+    if (!known) console.error(err);
+    // Also when the session is over its limit: its refused calls mustn't use up the whole address's budget.
+    if (!known || err instanceof RateLimited) await getDb().then((db) => refund(db, spent)).catch(() => {}); // best effort: the database may be what failed
     return errorResponse(err);
   }
 }
