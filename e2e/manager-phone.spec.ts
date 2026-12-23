@@ -73,3 +73,11 @@ test("@phone the current nav item is scrolled into view, without moving the page
     expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
   }
 });
+
+test("@phone trends has no blank stretch below its content", async ({ page }) => {
+  await signInManager(page);
+  await page.goto("/trends");
+  await expect(page.getByRole("heading", { name: "Related products · rising" })).toBeVisible();
+  // The content's own bottom padding (96px) is all that may follow the last panel.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - (document.querySelector("main")!.getBoundingClientRect().bottom + window.scrollY))).toBeLessThanOrEqual(1);
+});

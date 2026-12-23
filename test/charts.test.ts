@@ -10,7 +10,7 @@ import { StackedBar } from "@/components/charts/StackedBar";
 // Each chart: a role="img" with a one-sentence label, then a sibling sr-only table (not inside the img).
 function parts(el: ReactElement) {
   const html = renderToStaticMarkup(el);
-  const [visual, table = ""] = html.split('<table class="sr-only">');
+  const [visual, table = ""] = html.split('<div class="sr-only"><table>');
   return { visual, table, label: visual.match(/role="img" aria-label="([^"]*)"/)?.[1], rows: table.match(/<th scope="row">/g)?.length ?? 0 };
 }
 

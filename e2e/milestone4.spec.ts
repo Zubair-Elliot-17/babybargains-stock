@@ -135,7 +135,7 @@ test("analytics charts each have a name and their data as a table beside them", 
     const chart = page.getByRole("img", { name });
     await expect(chart).toBeVisible();
     // The table is a sibling, so role="img" does not hide it, and it has a caption and header cells.
-    const table = chart.locator("xpath=following-sibling::table[contains(@class, 'sr-only')]");
+    const table = chart.locator("xpath=following-sibling::div[contains(@class, 'sr-only')]/table");
     await expect(table.locator("caption")).not.toBeEmpty();
     expect(await table.locator("th[scope]").count()).toBeGreaterThan(1);
   }
