@@ -3,7 +3,7 @@ import type { ClientSession } from "mongodb";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { consume, consumeIp, type ActionClass } from "@/auth/rateLimit";
+import { consume, consumeIp, type ActionClass, refund } from "@/auth/rateLimit";
 import { COOKIE, hashIp, requireRole, verifySession, type Role, type Session } from "@/auth/session";
 import { cols, type Cols } from "@/domain/collections";
 import { DomainError } from "@/domain/errors";
@@ -62,6 +62,7 @@ export async function handleCommand<I extends { commandId: string }, T>(
   const requestId = randomUUID();
   let session: Session | null = null;
   let commandId: string | undefined;
+  let giveBack: (() => Promise<void>) | undefined;
   try {
     session = requireRole(await currentSession(), opts.role);
     const raw: unknown = await req.json();
@@ -78,8 +79,12 @@ export async function handleCommand<I extends { commandId: string }, T>(
     }
     opts.precheck?.(input);
     const ip = clientIp(req);
-    if (ip) await consumeIp(db, hashIp(ip), opts.actionClass); // first, so a refusal here doesn't spend the session's budget
-    await consume(db, session.sid, opts.actionClass);
+    const ipKey = ip ? hashIp(ip) : null;
+    const spentAt = Date.now();
+    if (ipKey) await consumeIp(db, ipKey, opts.actionClass, spentAt); // first, so a refusal here doesn't spend the session's budget
+    await consume(db, session.sid, opts.actionClass, spentAt);
+    const { sid } = session;
+    giveBack = () => refund(db, sid, ipKey, opts.actionClass, spentAt);
     const ctx: CommandCtx = { commandId, actor: `${session.role}:${session.sid.slice(0, 8)}`, origin: "visitor", fingerprint };
     const { result, replayed } = await runCommand(client, db, opts.name, ctx, (c, s) => opts.run(c, s, ctx, input, session!));
     logCommand({ requestId, role: session.role, branchId: session.branchId, command: opts.name, commandId, outcome: replayed ? "replayed" : "ok", ms: Date.now() - started });
@@ -92,7 +97,10 @@ export async function handleCommand<I extends { commandId: string }, T>(
       errorClass: err instanceof Error ? err.name : typeof err,
       errorCode: err instanceof DomainError ? err.code : undefined,
     });
-    if (!known) console.error(err);
+    if (!known) {
+      console.error(err);
+      await giveBack?.().catch(() => {}); // best effort: the database may be what failed
+    }
     return errorResponse(err);
   }
 }

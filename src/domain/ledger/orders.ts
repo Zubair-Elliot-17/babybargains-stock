@@ -132,7 +132,7 @@ export async function suggestOrderLines(db: Db, branchId: string, supplierId: st
   const products = await c.products.find({ supplierId }, { projection: { name: 1 } }).sort({ name: 1 }).toArray();
   const skus = products.map((p) => p._id);
   const recalled = await c.batches.distinct("_id", { sku: { $in: skus }, status: "RECALLED" });
-  const [policies, stock, onTheWay] = await Promise.all([
+  const [policies, stock, onTheWay, openOrders] = await Promise.all([
     c.stockPolicies.find({ branchId, sku: { $in: skus } }).toArray(),
     c.inventory
       .aggregate<{ _id: string; onHand: number }>([
@@ -141,13 +141,15 @@ export async function suggestOrderLines(db: Db, branchId: string, supplierId: st
       ])
       .toArray(),
     incomingUnits(c, { toBranchId: branchId, sku: { $in: skus } }, recalled),
+    c.purchaseOrders.find({ branchId, supplierId, status: { $in: ["SENT", "PARTIAL"] } }, { projection: { lines: 1 } }).toArray(),
   ]);
   const rp = new Map(policies.map((p) => [p.sku, p.reorderPoint]));
   const onHand = new Map(stock.map((r) => [r._id, r.onHand]));
   const incoming = new Map(onTheWay.map((r) => [r._id.sku, r.units]));
+  for (const l of openOrders.flatMap((o) => o.lines)) incoming.set(l.sku, (incoming.get(l.sku) ?? 0) + l.ordered - l.received);
   return products.flatMap((p) => {
     const point = rp.get(p._id) ?? 0;
-    const have = (onHand.get(p._id) ?? 0) + (incoming.get(p._id) ?? 0); // stock on its way from another branch counts
+    const have = (onHand.get(p._id) ?? 0) + (incoming.get(p._id) ?? 0); // transfers and open orders count
     return point > 0 && have < point ? [{ sku: p._id, name: p.name, onHand: onHand.get(p._id) ?? 0, reorderPoint: point, qty: 2 * point - have }] : [];
   });
 }

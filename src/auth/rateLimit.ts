@@ -20,6 +20,13 @@ export async function consumeIp(db: Db, ipKey: string, actionClass: ActionClass,
   if (limit !== undefined) await spend(db, `ip:${ipKey}:${actionClass}`, limit, now);
 }
 
+// Gives back what a command spent when it failed on our side.
+export async function refund(db: Db, sid: string, ipKey: string | null, actionClass: ActionClass, now: number): Promise<void> {
+  const bucket = Math.floor(now / HOUR);
+  const keys = [`${sid}:${actionClass}`, ...(ipKey && IP_BUDGETS[actionClass] !== undefined ? [`ip:${ipKey}:${actionClass}`] : [])];
+  await cols(db).rateLimits.updateMany({ _id: { $in: keys.map((k) => `${k}:${bucket}`) } }, { $inc: { count: -1 } });
+}
+
 async function spend(db: Db, key: string, limit: number, now: number): Promise<void> {
   const bucket = Math.floor(now / HOUR);
   const doc = await cols(db).rateLimits.findOneAndUpdate(

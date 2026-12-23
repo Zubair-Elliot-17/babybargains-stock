@@ -134,6 +134,19 @@ describe("purchase orders", () => {
     expect(await suggestOrderLines(t.db, "BR-A", "SUP-OAK")).toEqual([{ sku: COT, name: "Test Cot · Oak", onHand: 0, reorderPoint: 2, qty: 4 }]);
   });
 
+  it("doesn't suggest again what an open order already covers", async () => {
+    await cols(t.db).stockPolicies.insertOne({ _id: `BR-A:${COT}`, branchId: "BR-A", sku: COT, reorderPoint: 2, overstockWeeks: 8 });
+    const { result } = await create([{ sku: COT, qty: 4 }]);
+    expect(await suggestOrderLines(t.db, "BR-A", "SUP-OAK")).toEqual([]);
+    await run((c, s, k) => cancelPurchaseOrder(c, s, k, { orderId: result._id }));
+    expect(await suggestOrderLines(t.db, "BR-A", "SUP-OAK")).toMatchObject([{ sku: COT, qty: 4 }]);
+  });
+
+  it("stores a price-list name starting with $ as text, not as a field reference", async () => {
+    await run((c, s, k) => applyPriceList(c, s, k, { supplierId: "SUP-OAK", list: { ref: "PL-$", items: [{ sku: COT, name: "$_id", price: 10000 }] } }));
+    expect((await cols(t.db).products.findOne({ _id: COT }))?.name).toBe("$_id");
+  });
+
   it("applies a price list once, to that supplier's products only, and the nightly reset undoes it", async () => {
     const apply = (ref: string, items: { sku: string; name: string; price: number }[], supplierId = "SUP-OAK") =>
       run((c, s, k) => applyPriceList(c, s, k, { supplierId, list: { ref, items } }));
