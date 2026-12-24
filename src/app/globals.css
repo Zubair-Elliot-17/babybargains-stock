@@ -206,7 +206,8 @@ select {
   border-color: var(--color-ink);
 }
 
-.btn-primary {
+.btn-primary,
+a.btn-primary { /* beats a:visited, which would paint the label the button's own colour */
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-accent-ink);
