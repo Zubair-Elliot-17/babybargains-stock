@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { ProductCategory } from "@/domain/schemas";
-import { BATCH_TRACKED_BY_DEFAULT, diffPriceList, MAX_NEW_PRODUCTS, NewProduct, NewSku, PRICE_RANGE_TEXT, readPriceList, samplePriceList, type PriceList } from "@/domain/suppliers/catalogue";
+import { BATCH_TRACKED_BY_DEFAULT, diffPriceList, MAX_NEW_PRODUCTS, MAX_RENAMES, NewProduct, NewSku, PRICE_RANGE_TEXT, readPriceList, samplePriceList, type PriceList } from "@/domain/suppliers/catalogue";
 import { money } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { postCommand } from "@/lib/postCommand";
@@ -55,6 +55,7 @@ export function PriceListImport(props: { supplierId: string; supplierName: strin
   const [locked, setLocked] = useState(false);
   const [adding, setAdding] = useState<Adding>({});
   const diff = list && diffPriceList(list.list, props.products);
+  const tooManyRenames = !!diff && diff.changes.filter((ch) => ch.after.name !== ch.before.name).length > MAX_RENAMES;
   const adds = Object.keys(adding).length;
   const names = new Map(props.products.map((p) => [p.sku, p.name]));
 
@@ -137,6 +138,7 @@ export function PriceListImport(props: { supplierId: string; supplierName: strin
               </tbody>
             </table>
           )}
+          {tooManyRenames && <p className="banner banner-error" role="alert">Demo limit: at most {MAX_RENAMES} renamed products per price list.</p>}
           {diff.outOfRange.length > 0 && (
             <p className="banner banner-error" role="alert">
               Demo limit: prices can move {PRICE_RANGE_TEXT}. Outside it: <span className="mono">{diff.outOfRange.join(", ")}</span>.
@@ -158,7 +160,7 @@ export function PriceListImport(props: { supplierId: string; supplierName: strin
             <pre className={`mono ${styles.note}`}>{list.text}</pre>
           </details>
           <div className={styles.filters}>
-            <button className="btn btn-primary" type="submit" disabled={busy || !(diff.changes.length || adds) || diff.outOfRange.length > 0}>
+            <button className="btn btn-primary" type="submit" disabled={busy || !(diff.changes.length || adds) || diff.outOfRange.length > 0 || tooManyRenames}>
               {busy ? "Applying…" : locked ? "Send again" : diff.changes.length ? `Apply ${count(diff.changes.length, "change")}${adds ? `, add ${count(adds, "product")}` : ""}` : adds ? `Add ${count(adds, "product")}` : "Nothing to change"}
             </button>
             {!locked && !busy && (

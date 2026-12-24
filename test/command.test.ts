@@ -52,6 +52,10 @@ describe("rate-limit budget", () => {
     fail = false;
     expect((await quarantine(commandId)).status).toBe(200);
     expect((await quarantine(randomUUID())).status).toBe(429); // a success still counts
+    // Refused by their own session budget, they don't eat the address's 3 an hour: another session still gets in.
+    for (let i = 0; i < 3; i++) expect((await quarantine(randomUUID())).status).toBe(429);
+    token = createSession("manager").token;
+    expect((await quarantine(randomUUID())).status).toBe(200);
   });
 });
 
