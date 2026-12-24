@@ -3,8 +3,7 @@ import { cols } from "@/domain/collections";
 import { DomainError } from "@/domain/errors";
 import { checkLedgerInvariants, computeStocktakePlan, countView, findRecall, projectionDiff } from "@/domain/ledger/read";
 import { approveStocktake, joinStocktake, openStocktake, quarantineBatch, receiveStock, recordSale, saveCountLine, stocktakeHeartbeat, submitStocktake, TEAM_MAX, TEAM_SILENT_MS } from "@/domain/ledger/write";
-import { migrate } from "@/seed/apply";
-import { freshDb } from "./helpers";
+import { clearDb, freshDb } from "./helpers";
 import { COT, NEW, OLD, TOY, TOYB, buildWorld, ctx, runner } from "./world";
 
 let t: Awaited<ReturnType<typeof freshDb>>;
@@ -15,8 +14,7 @@ const lineId = () => `line-${process.pid}-${seq++}`;
 beforeAll(async () => (t = await freshDb()));
 afterAll(() => t.close());
 beforeEach(async () => {
-  await t.db.dropDatabase();
-  await migrate(t.db);
+  await clearDb(t.db);
   await buildWorld(t.db);
   run = runner(t.client, t.db);
   await run((c, s, k) => receiveStock(c, s, k, { branchId: "BR-A", sku: COT, batchId: OLD, qty: 2 }));
@@ -452,5 +450,45 @@ describe("resume key", () => {
   it("the same session reopening keeps its key (overlapping opens can't store a stale one)", async () => {
     const a = (await open()).result;
     expect((await open()).result.resumeNonce).toBe(a.resumeNonce);
+  });
+});
+
+describe("two submitted stocktakes at one branch", () => {
+  const countedAndSubmitted = async (lineCount: number) => {
+    const st = (await open()).result;
+    await count(st._id, TOY, lineCount);
+    await run((c, s, k) => submitStocktake(c, s, k, { stocktakeId: st._id, sid: "clerk-1", uncounted: "leave" }));
+    return st._id;
+  };
+  const approve = async (stocktakeId: string) => {
+    const plan = await computeStocktakePlan(cols(t.db), stocktakeId);
+    await run((c, s, k) => approveStocktake(c, s, k, { stocktakeId, acceptedKeys: plan.lines.map((l) => l.key) }));
+  };
+  const variances = async (id: string) => (await computeStocktakePlan(cols(t.db), id)).lines.map((l) => l.variance);
+
+  it.each([["older first", 0, 1], ["newer first", 1, 0]])("the same shortage is taken off once (%s)", async (_name, first, second) => {
+    const ids = [await countedAndSubmitted(2), await countedAndSubmitted(2)]; // system says 4, shelf has 2
+    await approve(ids[first]);
+    await approve(ids[second]);
+    expect(await onHand(TOYB)).toBe(2);
+    // Each approved review still shows what it did: the first moved stock, the second nothing.
+    expect(await variances(ids[first])).toEqual([-2]);
+    expect(await variances(ids[second])).toEqual([0]);
+    expect(await projectionDiff(t.db)).toEqual([]);
+  });
+
+  it("a newer count that finds a further loss still applies after the older one", async () => {
+    const ids = [await countedAndSubmitted(3), await countedAndSubmitted(2)];
+    await approve(ids[0]);
+    await approve(ids[1]);
+    expect(await onHand(TOYB)).toBe(2);
+  });
+
+  it("a newer count that matched the system still supersedes the older one", async () => {
+    const ids = [await countedAndSubmitted(2), await countedAndSubmitted(4)]; // the second found everything
+    await approve(ids[1]);
+    await approve(ids[0]);
+    expect(await onHand(TOYB)).toBe(4);
+    expect((await computeStocktakePlan(cols(t.db), ids[0])).lines).toMatchObject([{ superseded: true, variance: 0 }]);
   });
 });

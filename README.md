@@ -60,8 +60,8 @@ recorded or counted figures are solid.
 - Deterministic seed: 15 branches, 300 SKUs, 12 months, ~250k movements, ~125 MB.
 - Nightly server-side reset that removes visitor changes and shifts dates to end today, so the
   free Atlas tier never re-uploads the dataset.
-- Demo safety: signed session cookie, server-side role checks, per-session rate limits, plus a per-IP cap on recalls
-  (quarantine 1/hour), structured JSON logs per command, `/api/health`.
+- Demo safety: signed session cookie, server-side role checks, per-session rate limits, plus per-IP caps on every write
+  (quarantine 1/hour per session), structured JSON logs per command, `/api/health`.
 
 ## What's in Milestone 2: stocktake
 
@@ -94,8 +94,8 @@ recorded or counted figures are solid.
   off the road, and the suggestion counts them so the same shortfall isn't suggested twice
   ([design](docs/designs/in-transit-transfers.md)).
 - **The rule, per SKU and branch** (policy from `stockPolicies`: reorder point `rp`, overstock weeks
-  `W`; velocity `v` = units sold in the 56 whole UTC days before today ÷ 8, so a suggestion holds
-  all day):
+  `W`; velocity `v` = units a week over the days the branch had stock, within the 56 whole UTC days before
+  today (at least 7 days), so a suggestion holds all day):
   - *donor:* weeks of cover (`onHand ÷ v`, infinite with no sales) above `W`; it keeps
     `max(⌈W·v⌉, rp+1)` and offers the rest.
   - *recipient:* `onHand < rp`; it is refilled to `max(rp+1, ⌈W/2·v⌉)`.
@@ -106,8 +106,6 @@ recorded or counted figures are solid.
   for more than it now allows returns 409 `SUGGESTION_STALE` with the current quantity, an open
   stocktake at either branch returns 409 `STOCKTAKE_OPEN`, and a resent `commandId` replays the first
   result. The screen and the command share one pure function (`src/domain/ledger/transfers.ts`).
-- **Known limit:** velocity counts recorded sales, so a branch that sold out loses sales it could not
-  record and looks slower than it is (see TODOS.md).
 - The seed adds a deterministic scenario (separate random stream): 18 SKUs (or 5% of the catalogue if that is more)
   over-ordered at one branch with slow sales, and short at another after a demand spike and a missed
   delivery, so the demo always has suggestions.
@@ -120,7 +118,7 @@ Orders/imports and analytics are Milestone 4.
   sale posts every line oldest batch first, or none: short stock refuses the whole sale and marks each
   short line with what the system holds.
 - **Orders (manager):** pick a branch and supplier and the order prefills with that supplier's products
-  below reorder point, topped up to twice it. Receive deliveries in parts: each line lands in the batch
+  below reorder point, topped up to twice it (counting what is already on order). Receive deliveries in parts: each line lands in the batch
   named on its label (new batches are created, recalled ones refused) as `RECEIVED` movements tied to
   the order. An order can be cancelled until something arrives.
 - **Supplier delivery notes:** each supplier sends its own JSON format (five here, from nested shipments
@@ -132,10 +130,10 @@ Orders/imports and analytics are Milestone 4.
 - **Supplier price lists** (Orders → Supplier price lists): the same adapter pattern
   (`src/domain/suppliers/catalogue.ts`) reads a supplier's price list, previews which names and prices
   change, and applies it once per list reference. Prices are checked to the penny (no `129.999`, no
-  other currencies). Products the list mentions that we don't stock are listed, not created, because a
-  product needs category details a price list doesn't carry. Names allow letters, digits, punctuation
+  other currencies). Products the list mentions that we don't stock are listed; the manager can add them
+  by ticking them and filling in the category details a price list doesn't carry. Names allow letters, digits, punctuation
   and spaces only (no hidden or text-reversing characters). Demo guards: a price may move between half
-  and double, five lists per hour per visitor IP, and a product's first change keeps its seeded name
+  and double, five lists per hour per visitor IP, at most 10 renames per list, and a product's first change keeps its seeded name
   and price on the product, so the nightly reset restores them even if a list lands mid-reset.
 - **Stock (manager):** sellable on-hand per product for a branch or all branches, low stock first. With a
   branch chosen, each low row has an **Order** link that opens a supplier order for that branch with its
@@ -197,7 +195,7 @@ Requires Node 24. No MongoDB install needed: the dev script runs a real single-n
 ```bash
 npm install
 npm run db:local          # leave running; prints MONGODB_URI
-cp .env.example .env.local  # paste the URI, set SESSION_SECRET
+cp .env.example .env.local  # already points at db:local
 npm run seed              # ~10 s, prints sizes and invariant results
 npm run dev               # http://localhost:3000 → Manager (batch B-4471) or Clerk (count stock)
 ```

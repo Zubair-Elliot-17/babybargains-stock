@@ -3,8 +3,7 @@ import { cols } from "@/domain/collections";
 import { analytics, stockView } from "@/domain/ledger/insights";
 import { cancelPurchaseOrder, createPurchaseOrder, receivePurchaseOrder } from "@/domain/ledger/orders";
 import { receiveStock, recordSale } from "@/domain/ledger/write";
-import { migrate } from "@/seed/apply";
-import { freshDb } from "./helpers";
+import { clearDb, freshDb } from "./helpers";
 import { COT, NEW, OLD, TOY, TOYB, buildWorld, runner } from "./world";
 
 let t: Awaited<ReturnType<typeof freshDb>>;
@@ -14,8 +13,7 @@ const DAY = 86_400_000;
 beforeAll(async () => (t = await freshDb()));
 afterAll(() => t.close());
 beforeEach(async () => {
-  await t.db.dropDatabase();
-  await migrate(t.db);
+  await clearDb(t.db);
   await buildWorld(t.db);
   await cols(t.db).suppliers.insertOne({ _id: "SUP-OAK", name: "Little Oak Ltd", adapter: "x" });
   run = runner(t.client, t.db);
@@ -103,8 +101,7 @@ describe("analytics metrics", () => {
   const at = (opts: Parameters<typeof analytics>[1] = {}) => analytics(t.db, { now: NOW, ...opts });
 
   beforeEach(async () => {
-    await t.db.dropDatabase();
-    await migrate(t.db);
+    await clearDb(t.db);
     await buildWorld(t.db);
     run = runner(t.client, t.db);
     for (const branchId of ["BR-A", "BR-B"]) {
@@ -324,14 +321,19 @@ describe("analytics metrics", () => {
 
   it("reads salesDays once and stockMovements only for dead stock and top movers", async () => {
     await sell("BR-A", TOY, 1, 0);
-    await t.db.command({ profile: 2 });
+    // Counted at the driver: the server profiler can drop entries under load.
+    const seen: string[] = [];
+    const record = (e: { commandName: string; command: Record<string, unknown> }) => {
+      if (["aggregate", "find", "count", "distinct", "findAndModify"].includes(e.commandName)) seen.push(String(e.command[e.commandName]));
+    };
+    t.client.on("commandStarted", record);
     try {
       await at({ branchId: "BR-A", category: "toy" });
     } finally {
-      await t.db.command({ profile: 0 });
+      t.client.off("commandStarted", record);
     }
-    const ops = (coll: string) => t.db.collection("system.profile").countDocuments({ ns: `${t.db.databaseName}.${coll}`, op: { $in: ["command", "query"] } });
-    expect(await ops("salesDays")).toBe(1);
-    expect(await ops("stockMovements")).toBe(2);
+    const ops = (coll: string) => seen.filter((c) => c === coll).length;
+    expect(ops("salesDays")).toBe(1);
+    expect(ops("stockMovements")).toBe(2);
   });
 });

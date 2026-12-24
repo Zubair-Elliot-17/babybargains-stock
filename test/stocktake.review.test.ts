@@ -54,3 +54,12 @@ describe("stocktake review", () => {
     expect(banner(0, 2, 2)).toContain("0 units removed, 2 added, 2 quarantined (");
   });
 });
+
+describe("superseded lines", () => {
+  it("says a line was replaced by a newer count, not that it matched", () => {
+    const line = { key: "k", sku: "TOY-T", productName: "Test Toy", counted: 2, expected: 2, variance: 0, valuePence: 0, flagged: false, clampedBy: 0, quarantined: 0, countedAt: new Date().toISOString(), superseded: true };
+    const html = renderToStaticMarkup(createElement(ReviewScreen, { stocktakeId: "ST-1", branchName: "Alpha", status: "SUBMITTED", clerkLabel: "C", submittedAt: null, approvedAt: null, lines: [line] }));
+    expect(html).toContain("Replaced by a newer count, no change: Test Toy.");
+    expect(html).not.toContain("the system exactly");
+  });
+});

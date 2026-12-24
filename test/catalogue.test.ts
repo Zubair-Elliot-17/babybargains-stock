@@ -45,7 +45,7 @@ describe("price-list adapters", () => {
 
   it("accepts every seeded product name and refuses hidden, reordering or stacking characters", () => {
     for (const p of buildCatalogue(300)) expect(ProductName.safeParse(p.name).success, p.name).toBe(true);
-    for (const bad of ["Cot\u200B", "\u202Eevil", "Cot" + "\u0301".repeat(20), "Two\nlines", "   ", "x".repeat(121)]) {
+    for (const bad of ["Cot\u200B", "Cot\u3164", "\u2800", "\u{1D159}", "\u202Eevil", "Cot" + "\u0301".repeat(20), "Two\nlines", "   ", "x".repeat(121)]) {
       expect(ProductName.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
     expect(ProductName.parse("  Café cot · Oak  ")).toBe("Café cot · Oak"); // NFC folds e + accent into é

@@ -3,9 +3,9 @@ import { createSession } from "@/auth/session";
 import { cols } from "@/domain/collections";
 import { checkLedgerInvariants, listTransferSuggestions, loadTransferInputs, projectionDiff } from "@/domain/ledger/read";
 import { acceptTransferSuggestion, quarantineBatch, receiveStock } from "@/domain/ledger/write";
-import { migrate, writeSeed } from "@/seed/apply";
+import { writeSeed } from "@/seed/apply";
 import { FULL, generateSeed } from "@/seed/generate";
-import { freshDb } from "./helpers";
+import { clearDb, freshDb } from "./helpers";
 import { COT, NEW, OLD, buildWorld, runner } from "./world";
 
 // Tester-owned acceptance checks for Milestone 3 that the implementer's tests do not cover.
@@ -21,8 +21,7 @@ afterAll(() => t.close());
 
 describe("transfers acceptance (ledger)", () => {
   beforeEach(async () => {
-    await t.db.dropDatabase();
-    await migrate(t.db);
+    await clearDb(t.db);
     await buildWorld(t.db);
     run = runner(t.client, t.db);
     await cols(t.db).stockPolicies.insertMany([

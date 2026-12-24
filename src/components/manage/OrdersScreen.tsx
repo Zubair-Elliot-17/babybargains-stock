@@ -38,7 +38,7 @@ export function NewOrder(props: { branchId: string; supplierId: string; suggesti
 
   return (
     <section aria-label="New order lines">
-      {lines.length === 0 && <p className={styles.meta}>Nothing from this supplier is below its reorder point here. Add products below.</p>}
+      {lines.length === 0 && <p className={styles.meta}>Nothing from this supplier needs ordering here: stock and open orders cover the reorder points. Add products below.</p>}
       {lines.length > 0 && (
         <table>
           <thead>
