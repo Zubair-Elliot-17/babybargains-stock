@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
 import { cols } from "@/domain/collections";
-import { currentSession } from "@/lib/command";
+import { requireClerkPage } from "@/lib/clerkPage";
 import { getDb } from "@/lib/db";
 import { ClerkNav } from "@/components/count/ClerkNav";
 import { Wordmark } from "@/components/Wordmark";
@@ -8,8 +7,7 @@ import { OfflineCopy } from "@/components/count/OfflineCopy";
 import styles from "@/components/count/count.module.css";
 
 export default async function ClerkLayout({ children }: { children: React.ReactNode }) {
-  const session = await currentSession();
-  if (!session || session.role !== "clerk" || !session.branchId) redirect("/login");
+  const session = await requireClerkPage();
   const branch = await cols(await getDb()).branches.findOne({ _id: session.branchId });
   return (
     <div className={styles.frameWrap}>

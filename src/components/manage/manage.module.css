@@ -75,3 +75,10 @@
   align-items: center;
   min-height: 44px;
 }
+
+.lowAt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+}

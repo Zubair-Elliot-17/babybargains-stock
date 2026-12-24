@@ -1,60 +1,64 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { money } from "@/lib/format";
 import { postCommand } from "@/lib/postCommand";
+import { enterPick, searchProducts } from "@/lib/productSearch";
+import { EMPTY_SALE, saleStore, type Line } from "./saleStore";
+import { SearchResults } from "./SearchResults";
 import styles from "./count.module.css";
 
 type SaleProduct = { sku: string; name: string; price: number };
-type Line = { sku: string; name: string; price: number; qty: number; short?: boolean };
 
 // Till-style basket (design D23): search, quantity, add; one sale posts every line FIFO or none.
-export function SaleScreen({ products }: { products: SaleProduct[] }) {
-  const id = useRef(crypto.randomUUID());
+export function SaleScreen({ products, owner }: { products: SaleProduct[]; owner: string }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [basket, setBasket] = useState<Line[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [locked, setLocked] = useState(false); // outcome unknown: only an identical resend is allowed
+  const store = saleStore(owner);
+  const sale = useSyncExternalStore(store.subscribe, store.get, () => EMPTY_SALE);
+  const { basket, locked, notice, warning, busy } = sale; // locked: outcome unknown, only an identical resend is allowed
+  // A reload mid-request restores locked with no answer to show.
+  const error = sale.error ?? (locked && !busy ? "No answer yet. It may have been saved: send again to check." : undefined);
   const total = basket.reduce((n, l) => n + l.qty * l.price, 0);
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return products.filter((p) => p.sku.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)).slice(0, 8);
-  }, [query, products]);
+  const matches = useMemo(() => searchProducts(products, query), [query, products]);
+
+  // The box is disabled while locked, so focus can only go back once the unlock has rendered.
+  const wasLocked = useRef(locked);
+  useEffect(() => {
+    if (wasLocked.current && !locked) searchRef.current?.focus();
+    wasLocked.current = locked;
+  }, [locked]);
+
+  const edit = (next: (b: Line[]) => Line[]) => {
+    const now = store.get();
+    if (!now.locked) store.set({ id: now.id || crypto.randomUUID(), basket: next(now.basket), locked: false, warning: now.warning });
+  };
 
   function add(p: SaleProduct) {
     if (locked) return;
-    setBasket((b) => (b.some((l) => l.sku === p.sku) ? b.map((l) => (l.sku === p.sku ? { ...l, qty: Math.min(999, l.qty + 1), short: false } : l)) : [...b, { ...p, qty: 1 }]));
+    edit((b) => (b.some((l) => l.sku === p.sku) ? b.map((l) => (l.sku === p.sku ? { ...l, qty: Math.min(999, l.qty + 1), short: false } : l)) : [...b, { ...p, qty: 1 }]));
     setQuery("");
-    setNotice(null);
-    setError(null);
     searchRef.current?.focus();
   }
 
   const setQty = (sku: string, qty: number) =>
-    !locked && setBasket((b) => (qty <= 0 ? b.filter((l) => l.sku !== sku) : b.map((l) => (l.sku === sku ? { ...l, qty: Math.min(999, qty), short: false } : l))));
+    edit((b) => (qty <= 0 ? b.filter((l) => l.sku !== sku) : b.map((l) => (l.sku === sku ? { ...l, qty: Math.min(999, qty), short: false } : l))));
 
+  // Everything about the request lives in the store, so a reopened screen sees it in flight and can't send a second.
   async function record() {
-    setBusy(true);
-    setError(null);
-    const r = await postCommand<{ total: number }>("/api/sales", { lines: basket.map((l) => ({ sku: l.sku, qty: l.qty })) }, id);
-    setBusy(false);
-    setLocked("error" in r && !!r.unknown);
-    if ("error" in r) {
-      // Short stock refuses the whole sale; mark every short line (no quantities: the count stays blind).
-      if (r.code === "INSUFFICIENT_STOCK" && Array.isArray(r.details)) {
-        const short = new Set((r.details as { sku: string }[]).map((d) => d.sku));
-        setBasket((b) => b.map((l) => ({ ...l, short: short.has(l.sku) })));
-      }
-      return setError(r.error);
-    }
-    setNotice(`Sale recorded · ${money(r.result.total)}`);
-    setBasket([]);
-    searchRef.current?.focus();
+    const sent = store.get();
+    if (sent.busy) return;
+    store.set({ ...sent, locked: true, busy: true, error: undefined }); // saved as unknown before sending, in case we never hear back
+    const id = { current: sent.id };
+    const r = await postCommand<{ total: number }>("/api/sales", { lines: sent.basket.map((l) => ({ sku: l.sku, qty: l.qty })) }, id);
+    if (!("error" in r)) return store.set({ ...EMPTY_SALE, notice: `Sale recorded · ${money(r.result.total)}` });
+    // A resend refused for the session, its id or the rate limit says nothing about the first send: stay locked on the same id.
+    if (sent.locked && ["FORBIDDEN", "COMMAND_ID_REUSED", "RATE_LIMITED"].includes(r.code ?? "")) return store.set({ ...sent, busy: false, error: `${r.error}. The sale may already be recorded: check before ringing it again.` });
+    // Short stock refuses the whole sale; mark every short line (no quantities: the count stays blind).
+    const short = new Set(r.code === "INSUFFICIENT_STOCK" && Array.isArray(r.details) ? (r.details as { sku: string }[]).map((d) => d.sku) : null);
+    const lines = short.size ? sent.basket.map((l) => ({ ...l, short: short.has(l.sku) })) : sent.basket;
+    store.set({ id: id.current, basket: lines, locked: !!r.unknown, error: r.error, warning: sent.warning });
   }
 
   return (
@@ -62,20 +66,15 @@ export function SaleScreen({ products }: { products: SaleProduct[] }) {
       <h1 className="sr-only">Record sale</h1>
       <div className={styles.searchBar}>
         <label htmlFor="sale-search" className="sr-only">Scan or search product</label>
-        <input id="sale-search" ref={searchRef} className="input" placeholder="Scan or search product" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" disabled={locked} />
+        <input id="sale-search" ref={searchRef} className="input" placeholder="Scan or search product" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          const p = enterPick(products, e.currentTarget.value);
+          if (p) add(p);
+          else e.currentTarget.select(); // the next scan replaces it
+        }} autoComplete="off" disabled={locked} />
       </div>
-      {matches.length > 0 && (
-        <ul className={styles.results} role="listbox" aria-label="Matching products">
-          {matches.map((p) => (
-            <li key={p.sku}>
-              <button role="option" aria-selected={false} className={styles.result} onClick={() => add(p)}>
-                <span>{p.name}</span>
-                <span className="mono">{money(p.price)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <SearchResults query={query} matches={matches} detail={(p) => money(p.price)} onPick={add} />
+      {warning && <p className="banner banner-error" role="alert">{warning}</p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
 
       {basket.length === 0 ? (

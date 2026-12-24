@@ -14,7 +14,7 @@ async function clerk(browser: Browser): Promise<Page> {
 
 async function countDreamtime(page: Page, qty: number) {
   await page.getByLabel("Scan or search product").fill("Dreamtime");
-  await page.getByRole("option").first().click();
+  await page.getByRole("list", { name: "Matching products" }).getByRole("button").first().click();
   await page.getByLabel("Counted quantity").fill(String(qty));
   await page.getByRole("button", { name: "Save count" }).click();
 }

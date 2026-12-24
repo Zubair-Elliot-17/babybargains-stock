@@ -61,6 +61,11 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={branchId ? 7 : 6}>No products match{params.q?.trim() ? ` “${params.q.trim()}”` : " these filters"}.</td>
+              </tr>
+            )}
             {rows.slice(0, SHOWN).map((r) => (
               <tr key={r.sku}>
                 <th scope="row">{r.name}</th>
@@ -68,7 +73,16 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 <td data-label="Category">{r.category}</td>
                 <td className="num" data-label="On hand">{r.onHand}</td>
                 <td className="num" data-label="Reorder point">{r.reorderPoint || "–"}</td>
-                <td data-label="Status">{r.low ? <span className="pill pill-warning">{branchId ? "Low" : "Low at a branch"}</span> : null}</td>
+                <td data-label="Status">
+                  {r.low && (branchId ? <span className="pill pill-warning">Low</span> : (
+                    <span className={styles.lowAt}>
+                      <span className="pill pill-warning">Low at</span>
+                      {branches.filter((b) => r.lowAt.includes(b._id)).map((b) => (
+                        <Link key={b._id} className={styles.rowAction} href={`/stock?branch=${encodeURIComponent(b._id)}&low=1`}>{b.name}</Link>
+                      ))}
+                    </span>
+                  ))}
+                </td>
                 {branchId && <td>{r.low && r.supplierId && <Link className={styles.rowAction} href={orderHref(r.supplierId)} aria-label={`Order ${r.name} for ${branchName}`}>Order</Link>}</td>}
               </tr>
             ))}

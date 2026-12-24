@@ -1,6 +1,6 @@
 import { cols } from "@/domain/collections";
 import { latestStocktakeForBranch, transfersInTransit } from "@/domain/ledger/read";
-import { currentSession } from "@/lib/command";
+import { requireClerkPage } from "@/lib/clerkPage";
 import { getDb } from "@/lib/db";
 import { IncomingTransfers } from "@/components/count/IncomingTransfers";
 import { StartStocktake } from "@/components/count/StartStocktake";
@@ -11,13 +11,13 @@ export const metadata = { title: "Count stock · BabyBargains Stock" };
 const fmt = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 
 export default async function ClerkHome() {
-  const session = (await currentSession())!;
+  const session = await requireClerkPage();
   const db = await getDb();
   const [latest, branch, open, incoming] = await Promise.all([
-    latestStocktakeForBranch(db, session.branchId!),
-    cols(db).branches.findOne({ _id: session.branchId! }),
-    cols(db).stocktakes.findOne({ branchId: session.branchId!, status: "OPEN" }, { projection: { openedBy: 1, clerkLabel: 1, participants: 1 } }),
-    transfersInTransit(db, session.branchId!),
+    latestStocktakeForBranch(db, session.branchId),
+    cols(db).branches.findOne({ _id: session.branchId }),
+    cols(db).stocktakes.findOne({ branchId: session.branchId, status: "OPEN" }, { projection: { openedBy: 1, clerkLabel: 1, participants: 1 } }),
+    transfersInTransit(db, session.branchId),
   ]);
   const mine = latest?.status === "OPEN" && latest.openedBy === session.sid;
   const joined = !!open?.participants?.some((p) => p.sid === session.sid);

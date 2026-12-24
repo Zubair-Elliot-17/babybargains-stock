@@ -6,9 +6,11 @@ import { createPortal } from "react-dom";
 import type { ClerkProduct, CountView } from "@/domain/ledger/read";
 import { countKey, foldCounts } from "@/domain/ledger/stocktake";
 import { count as plural } from "@/lib/plural";
+import { enterPick, looksLikeSku, searchProducts } from "@/lib/productSearch";
 import { browserDeps, createCountQueue, myDevice, type QueueSnapshot, type SentResult } from "./countQueue";
 import { SAVE_COPY_EVENT } from "./OfflineCopy";
 import { Scanner } from "./Scanner";
+import { SearchResults } from "./SearchResults";
 import { SyncBadge, syncAnnouncement } from "./SyncBadge";
 import { TeamStatus, useTeam, waitingText, type Member } from "./Team";
 import styles from "./count.module.css";
@@ -79,11 +81,7 @@ export function CountScreen(props: {
   const countedSkus = useMemo(() => new Set([...counts.values()].map((c) => c.sku).concat(teamSkus ?? props.countedByTeam)), [counts, teamSkus, props.countedByTeam]);
   const uncounted = props.products.filter((p) => !countedSkus.has(p.sku));
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return props.products.filter((p) => p.sku.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)).slice(0, 8);
-  }, [query, props.products]);
+  const matches = useMemo(() => searchProducts(props.products, query), [query, props.products]);
 
   useEffect(() => {
     // Lines the server already holds (a timed-out save that arrived) leave the queue; the rest start sending.
@@ -146,7 +144,11 @@ export function CountScreen(props: {
     const p = bySku.get(raw) ?? props.products.find((x) => x.sku.toLowerCase() === raw.toLowerCase());
     if (p) return choose(p);
     const batch = batches?.find((b) => b.batchCode.toLowerCase() === raw.toLowerCase());
-    if (batch) return setBatchId(batch.batchId);
+    if (batch) {
+      setQuery("");
+      setNotice(null);
+      return setBatchId(batch.batchId);
+    }
     setQuery(raw);
     setNotice(`"${raw}" is not in the catalogue. Keep typing to search.`);
   }
@@ -261,24 +263,22 @@ export function CountScreen(props: {
               placeholder="Scan or search product"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                const value = e.currentTarget.value;
+                if (e.key !== "Enter" || !value.trim()) return;
+                const p = enterPick(props.products, value);
+                if (p) return choose(p);
+                // Ambiguous typed text stays; anything else is a scan (batch label, or not in the catalogue).
+                if (looksLikeSku(props.products, value) || !searchProducts(props.products, value).length) onScan(value);
+                e.currentTarget.select(); // the next scan replaces it
+              }}
               autoComplete="off"
             />
             {canScan && (
               <button className="btn" onClick={() => setScanning(true)} aria-label="Scan with camera">Scan</button>
             )}
           </div>
-          {matches.length > 0 && (
-            <ul className={styles.results} role="listbox" aria-label="Matching products">
-              {matches.map((p) => (
-                <li key={p.sku}>
-                  <button role="option" aria-selected={false} className={styles.result} onClick={() => choose(p)}>
-                    <span>{p.name}</span>
-                    <span className="mono">{p.sku}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <SearchResults query={query} matches={matches} detail={(p) => p.sku} onPick={choose} />
 
           {product ? (
             <section className={styles.item} aria-label="Count this product">

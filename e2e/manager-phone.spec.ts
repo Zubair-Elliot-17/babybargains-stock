@@ -54,3 +54,30 @@ test("@phone transfers lists suggestions as cards and opens the review sheet", a
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 });
+
+test("@phone sign-in with no network shows the retry message and frees the buttons", async ({ page }) => {
+  await page.goto("/login");
+  await page.route("**/api/session", (route) => route.abort("failed"));
+  const manager = page.getByRole("button", { name: /Manager/ });
+  await manager.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't sign in. Retry" })).toBeVisible();
+  await expect(manager).toBeEnabled();
+});
+
+test("@phone the current nav item is scrolled into view, without moving the page", async ({ page }) => {
+  await signInManager(page);
+  for (const path of ["/trends", "/analytics", "/recall"]) {
+    await page.goto(path);
+    const current = page.getByRole("navigation", { name: "Main" }).locator('[aria-current="page"]');
+    await expect(current).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
+  }
+});
+
+test("@phone trends has no blank stretch below its content", async ({ page }) => {
+  await signInManager(page);
+  await page.goto("/trends");
+  await expect(page.getByRole("heading", { name: "Related products · rising" })).toBeVisible();
+  // The content's own bottom padding (96px) is all that may follow the last panel.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - (document.querySelector("main")!.getBoundingClientRect().bottom + window.scrollY))).toBeLessThanOrEqual(1);
+});

@@ -45,6 +45,20 @@ describe("stock view", () => {
   });
 });
 
+describe("low branches", () => {
+  it("names the branches behind each all-branches Low flag, agreeing with each branch's own view", async () => {
+    await run((c, s, k) => receiveStock(c, s, k, { branchId: "BR-B", sku: COT, batchId: NEW, qty: 5 }));
+    await cols(t.db).stockPolicies.insertOne({ _id: `BR-B:${COT}`, branchId: "BR-B", sku: COT, reorderPoint: 2, overstockWeeks: 8 });
+    await cols(t.db).batches.updateOne({ _id: NEW }, { $set: { status: "RECALLED" } }); // recalled stock doesn't count
+    const low = (await stockView(t.db, {})).filter((r) => r.low);
+    expect(low.map((r) => [r.sku, r.lowAt]).sort()).toEqual([[COT, ["BR-B"]], [TOY, ["BR-B"]]]);
+    for (const branchId of ["BR-A", "BR-B"]) {
+      const own = (await stockView(t.db, { branchId, lowOnly: true })).map((r) => r.sku).sort();
+      expect(low.filter((r) => r.lowAt.includes(branchId)).map((r) => r.sku).sort()).toEqual(own);
+    }
+  });
+});
+
 describe("analytics", () => {
   it("lists low stock, dead stock and sales by week", async () => {
     const a = await analytics(t.db);
