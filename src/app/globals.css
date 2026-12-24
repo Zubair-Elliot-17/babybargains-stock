@@ -147,11 +147,16 @@ h2 {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
-  table-layout: fixed; /* a table otherwise grows to its content and widens the page */
 }
 
-.sr-only > caption {
-  white-space: normal; /* WebKit widens a table to its caption's unwrapped length */
+/* A hidden table otherwise lays out as wide as its content (WebKit: its unwrapped caption). */
+.sr-only > table {
+  width: 1px;
+  table-layout: fixed;
+}
+
+.sr-only > table > caption {
+  white-space: normal;
 }
 
 button,

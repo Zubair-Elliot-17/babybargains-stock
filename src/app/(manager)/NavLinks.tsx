@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import styles from "./shell.module.css";
 
 const RELEASED = 4; // highest milestone shipped; later items show as "coming"
@@ -14,8 +15,18 @@ export interface NavItem {
 
 export function NavLinks({ items, awaiting = 0 }: { items: NavItem[]; awaiting?: number }) {
   const path = usePathname();
+  const nav = useRef<HTMLUListElement>(null);
+  // On narrow screens the strip scrolls sideways: centre the current item (scrollIntoView could move the page too).
+  useEffect(() => {
+    const ul = nav.current;
+    const current = ul?.querySelector('[aria-current="page"]');
+    if (!ul || !current) return;
+    const item = current.getBoundingClientRect();
+    const strip = ul.getBoundingClientRect();
+    ul.scrollLeft += item.left - strip.left - (strip.width - item.width) / 2;
+  }, [path]);
   return (
-    <ul className={styles.nav}>
+    <ul ref={nav} className={styles.nav}>
       {items.map((item) =>
         item.milestone <= RELEASED ? (
           <li key={item.href}>

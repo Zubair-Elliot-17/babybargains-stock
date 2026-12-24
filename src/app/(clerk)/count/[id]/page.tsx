@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { branchBatchChoices, countView } from "@/domain/ledger/read";
-import { currentSession } from "@/lib/command";
+import { requireClerkPage } from "@/lib/clerkPage";
 import { getDb } from "@/lib/db";
 import { CountScreen } from "@/components/count/CountScreen";
 import { UnsentCounts } from "@/components/count/UnsentCounts";
@@ -13,7 +13,7 @@ const fmt = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "sho
 
 export default async function CountPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = (await currentSession())!;
+  const session = await requireClerkPage();
   const db = await getDb();
   const view = await countView(db, id, session.sid);
   if (!view || view.stocktake.branchId !== session.branchId) notFound();

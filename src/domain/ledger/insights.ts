@@ -68,6 +68,7 @@ export interface StockRow {
   onHand: number;
   reorderPoint: number; // summed across branches when viewing all
   low: boolean;
+  lowAt: string[]; // all-branches view only: the branches behind the flag
   supplierId: string; // for the quick "Order" link on a low row
 }
 
@@ -84,17 +85,17 @@ export async function stockView(db: Db, opts: { branchId?: string; q?: string; l
   const rp = new Map<string, number>();
   for (const p of policies) rp.set(p.sku, (rp.get(p.sku) ?? 0) + p.reorderPoint);
   // With all branches, "low" means at least one branch is below its own reorder point.
-  const lowAnywhere = new Set<string>();
+  const lowAt = new Map<string, string[]>();
   if (!opts.branchId) {
     const at = new Map(rows.map((r) => [`${r.branchId}|${r.sku}`, r.onHand]));
-    for (const p of policies) if ((at.get(`${p.branchId}|${p.sku}`) ?? 0) < p.reorderPoint) lowAnywhere.add(p.sku);
+    for (const p of policies) if ((at.get(`${p.branchId}|${p.sku}`) ?? 0) < p.reorderPoint) lowAt.set(p.sku, [...(lowAt.get(p.sku) ?? []), p.branchId]);
   }
   const q = opts.q?.trim().toLowerCase();
   return products
     .map((p) => {
       const have = onHand.get(p._id) ?? 0;
       const point = rp.get(p._id) ?? 0;
-      return { sku: p._id, name: p.name, category: p.category, onHand: have, reorderPoint: point, low: opts.branchId ? have < point : lowAnywhere.has(p._id), supplierId: p.supplierId };
+      return { sku: p._id, name: p.name, category: p.category, onHand: have, reorderPoint: point, low: opts.branchId ? have < point : lowAt.has(p._id), lowAt: lowAt.get(p._id) ?? [], supplierId: p.supplierId };
     })
     .filter((r) => (!q || r.name.toLowerCase().includes(q) || r.sku.toLowerCase().includes(q)) && (!opts.lowOnly || r.low))
     .sort((a, b) => Number(b.low) - Number(a.low) || a.onHand - a.reorderPoint - (b.onHand - b.reorderPoint) || a.name.localeCompare(b.name));

@@ -13,7 +13,7 @@ async function signIn(page: Page) {
 
 async function countDreamtime(page: Page, qty: number, repeat?: "Add" | "Replace") {
   await page.getByLabel("Scan or search product").fill("Dreamtime");
-  await page.getByRole("option").first().click();
+  await page.getByRole("list", { name: "Matching products" }).getByRole("button").first().click();
   await page.getByLabel("Counted quantity").fill(String(qty));
   await page.getByRole("button", { name: "Save count" }).click();
   if (repeat) await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${repeat} `) }).click();
@@ -58,7 +58,7 @@ test("@phone counts in a dead spot survive reload and re-login, then send in ord
     // Server holds both lines in capture order: replace 2 then add 1 = 3.
     await page.reload();
     await page.getByLabel("Scan or search product").fill("Dreamtime");
-    await page.getByRole("option").first().click();
+    await page.getByRole("list", { name: "Matching products" }).getByRole("button").first().click();
     await page.getByRole("button", { name: "Save count" }).click();
     await expect(page.getByRole("dialog", { name: "Counted 3 earlier" })).toBeVisible();
     await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();

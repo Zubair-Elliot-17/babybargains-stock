@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { MongoClient } from "mongodb";
 
 // A clothing product Leeds holds at least 2 sellable units of (ACTIVE batches), read from the e2e database.
@@ -35,7 +35,7 @@ test("@phone clerk records a sale and sees short lines marked without system qua
 
   const search = page.getByLabel("Scan or search product");
   await search.fill("Roam City Pram");
-  await page.getByRole("option").first().click();
+  await page.getByRole("list", { name: "Matching products" }).getByRole("button").first().click();
   await expect(page.getByRole("button", { name: /^Record sale £/ })).toBeEnabled();
 
   // Short stock refuses the whole sale (server response mocked): the line says what the system holds.
@@ -43,7 +43,7 @@ test("@phone clerk records a sale and sees short lines marked without system qua
     route.fulfill({ status: 409, json: { error: { code: "INSUFFICIENT_STOCK", message: "x", details: [{ sku: "PRAM-ROAMCITYPRAM-GRAPHITE" }] } } }),
   );
   await search.fill("Roam City Pram · Graphite");
-  await page.getByRole("option").first().click(); // second unit of the same line, or a new line
+  await page.getByRole("list", { name: "Matching products" }).getByRole("button").first().click(); // second unit of the same line, or a new line
   await page.getByRole("button", { name: /^Record sale £/ }).click();
   await expect(page.getByText("Not enough on record")).toBeVisible();
   await page.unrouteAll();
@@ -53,7 +53,7 @@ test("@phone clerk records a sale and sees short lines marked without system qua
   while (await minus.count()) await minus.first().click();
   const name = await inStockAtLeeds();
   await search.fill(name);
-  await page.getByRole("option").filter({ hasText: name }).first().click();
+  await page.getByRole("list", { name: "Matching products" }).getByRole("button").filter({ hasText: name }).first().click();
   const record = page.getByRole("button", { name: /^Record sale £/ });
   const label = await record.innerText();
   await record.click();
@@ -135,7 +135,7 @@ test("analytics charts each have a name and their data as a table beside them", 
     const chart = page.getByRole("img", { name });
     await expect(chart).toBeVisible();
     // The table is a sibling, so role="img" does not hide it, and it has a caption and header cells.
-    const table = chart.locator("xpath=following-sibling::table[contains(@class, 'sr-only')]");
+    const table = chart.locator("xpath=following-sibling::div[contains(@class, 'sr-only')]/table");
     await expect(table.locator("caption")).not.toBeEmpty();
     expect(await table.locator("th[scope]").count()).toBeGreaterThan(1);
   }
@@ -146,4 +146,153 @@ test("analytics charts each have a name and their data as a table beside them", 
   await expect(league.getByRole("img", { name: /weekly sales over the last 12 weeks/ })).toHaveCount(branches);
   // KPI sparkline is decorative: the tile's change chip states the trend.
   await expect(page.locator("dl svg[aria-hidden]").first()).toBeAttached();
+});
+
+test("@phone a scanner's Enter adds the sale line and clears the box", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Clerk" }).click();
+  await page.getByLabel("Branch").selectOption({ label: "Leeds Kirkgate" });
+  await page.getByRole("button", { name: "Start counting" }).click();
+  await page.waitForURL(/\/count$/);
+  await page.goto("/sale");
+  const search = page.getByLabel("Scan or search product");
+  await search.fill("PRAM-ROAMCITYPRAM-GRAPHITE");
+  await search.press("Enter");
+  await expect(search).toHaveValue("");
+  await expect(page.getByLabel(/^Quantity of Roam City Pram/)).toHaveText("1");
+});
+
+test("@phone product search says how many match, or that none do", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Clerk" }).click();
+  await page.getByLabel("Branch").selectOption({ label: "Leeds Kirkgate" });
+  await page.getByRole("button", { name: "Start counting" }).click();
+  await page.waitForURL(/\/count$/);
+  await page.goto("/sale");
+  const search = page.getByLabel("Scan or search product");
+  await search.fill("zzzz");
+  await expect(page.getByRole("status").filter({ hasText: "No product matches “zzzz”" })).toBeVisible();
+  await search.fill("Dreamtime");
+  await expect(page.getByRole("status").filter({ hasText: /^\d+ match/ })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Matching products" }).getByRole("button").first()).toBeVisible();
+});
+
+test("@phone the basket survives a tab switch and a reload, locked after an unknown result", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Clerk" }).click();
+  await page.getByLabel("Branch").selectOption({ label: "Leeds Kirkgate" });
+  await page.getByRole("button", { name: "Start counting" }).click();
+  await page.waitForURL(/\/count$/);
+  const tabs = page.getByRole("navigation", { name: "Clerk" });
+  await tabs.getByRole("link", { name: "Record sale" }).click();
+  const search = page.getByLabel("Scan or search product");
+  await search.fill("PRAM-ROAMCITYPRAM-GRAPHITE");
+  await search.press("Enter");
+
+  const ids: string[] = [];
+  await page.route("**/api/sales", (route) => {
+    ids.push(route.request().postDataJSON().commandId);
+    return route.fulfill({ status: 500, json: {} });
+  });
+  await page.getByRole("button", { name: /^Record sale £/ }).click();
+  await expect(page.getByRole("button", { name: /^Send again/ })).toBeVisible();
+
+  await tabs.getByRole("link", { name: "Count" }).click();
+  await page.waitForURL(/\/count$/);
+  await tabs.getByRole("link", { name: "Record sale" }).click();
+  await expect(page.getByLabel(/^Quantity of Roam City Pram/)).toHaveText("1");
+  await page.reload();
+  await expect(search).toBeDisabled();
+  await page.getByRole("button", { name: /^Send again/ }).click();
+  await expect.poll(() => ids.length).toBe(2);
+  expect(ids[1]).toBe(ids[0]);
+
+  // Signing out drops it.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Clerk" }).click();
+  await page.getByLabel("Branch").selectOption({ label: "Leeds Kirkgate" });
+  await page.getByRole("button", { name: "Start counting" }).click();
+  await page.waitForURL(/\/count$/);
+  await tabs.getByRole("link", { name: "Record sale" }).click();
+  await expect(page.getByText(/^Scan a label or type/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sale" })).toHaveCount(0);
+});
+
+test("all-branches stock names the low branches, and an empty search says so", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: /Manager/ }).click();
+  await page.waitForURL(/\/recall/);
+  await page.goto("/stock?low=1");
+  const row = page.locator("tbody tr").first();
+  await expect(row).toContainText("Low at");
+  const link = row.getByRole("link").first();
+  const branch = await link.innerText();
+  await link.click();
+  await page.waitForURL(/\/stock\?branch=BR-[A-Z]+&low=1/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Stock · ${branch}`);
+  await page.goto("/stock?q=zzzz");
+  await expect(page.getByRole("cell", { name: "No products match “zzzz”." })).toBeVisible();
+});
+
+async function clerkAtSale(page: Page) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Clerk" }).click();
+  await page.getByLabel("Branch").selectOption({ label: "Leeds Kirkgate" });
+  await page.getByRole("button", { name: "Start counting" }).click();
+  await page.waitForURL(/\/count$/);
+  await page.getByRole("navigation", { name: "Clerk" }).getByRole("link", { name: "Record sale" }).click();
+  await page.waitForURL(/\/sale$/);
+}
+
+async function scan(page: Page, code: string) {
+  await page.keyboard.type(code);
+  await page.keyboard.press("Enter");
+}
+
+test("@phone scans keep working after an unmatched code and after a recorded sale", async ({ page }) => {
+  await clerkAtSale(page);
+  const search = page.getByLabel("Scan or search product");
+  await search.focus();
+  await scan(page, "PRAM-NOPE"); // not ours: stays selected, so the next scan replaces it
+  await scan(page, "PRAM-ROAMCITYPRAM-GRAPHITE");
+  await expect(page.getByLabel(/^Quantity of Roam City Pram/)).toHaveText("1");
+  await page.route("**/api/sales", (route) => route.fulfill({ json: { result: { total: 100 } } }));
+  await page.getByRole("button", { name: /^Record sale £/ }).click();
+  await expect(page.getByText("Sale recorded · £1.00")).toBeVisible();
+  await expect(search).toBeFocused();
+});
+
+test("@phone a sale in flight can't be sent twice, and a refused resend stays locked until sign-in warns", async ({ page }) => {
+  await clerkAtSale(page);
+  await page.getByLabel("Scan or search product").focus();
+  await scan(page, "PRAM-ROAMCITYPRAM-GRAPHITE");
+
+  let answer!: () => void;
+  const held = new Promise<void>((r) => (answer = r));
+  const ids: string[] = [];
+  await page.route("**/api/sales", async (route) => {
+    ids.push(route.request().postDataJSON().commandId);
+    if (ids.length > 1) return route.fulfill({ status: 403, json: { error: { code: "FORBIDDEN", message: "Sign in to continue" } } });
+    await held;
+    await route.fulfill({ status: 500, json: {} });
+  });
+  await page.getByRole("button", { name: /^Record sale £/ }).click();
+  const tabs = page.getByRole("navigation", { name: "Clerk" });
+  await tabs.getByRole("link", { name: "Count" }).click();
+  await page.waitForURL(/\/count$/);
+  await tabs.getByRole("link", { name: "Record sale" }).click();
+  await expect(page.getByRole("button", { name: "Recording…" })).toBeDisabled();
+  answer();
+
+  const again = page.getByRole("button", { name: /^Send again/ });
+  await again.click();
+  await expect(page.getByRole("alert").filter({ hasText: "may already be recorded" })).toBeVisible();
+  await expect(again).toBeEnabled();
+  await expect(page.getByLabel("Scan or search product")).toBeDisabled();
+  expect(ids).toEqual([ids[0], ids[0]]);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await clerkAtSale(page);
+  await expect(page.getByRole("alert").filter({ hasText: "An unconfirmed sale was cleared at sign-in" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sale" })).toHaveCount(0);
 });
