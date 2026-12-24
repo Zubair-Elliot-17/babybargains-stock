@@ -30,7 +30,7 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9",
+    "eslint": "^10",
     "eslint-config-next": "^16.5.3",
     "fast-check": "^5.0.1",
     "mongodb-memory-server": "^12.1.0",
