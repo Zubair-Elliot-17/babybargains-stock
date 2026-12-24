@@ -3,8 +3,7 @@ import { cols } from "@/domain/collections";
 import { DomainError } from "@/domain/errors";
 import { checkLedgerInvariants, computeStocktakePlan, countView, findRecall, projectionDiff } from "@/domain/ledger/read";
 import { approveStocktake, joinStocktake, openStocktake, quarantineBatch, receiveStock, recordSale, saveCountLine, stocktakeHeartbeat, submitStocktake, TEAM_MAX, TEAM_SILENT_MS } from "@/domain/ledger/write";
-import { migrate } from "@/seed/apply";
-import { freshDb } from "./helpers";
+import { clearDb, freshDb } from "./helpers";
 import { COT, NEW, OLD, TOY, TOYB, buildWorld, ctx, runner } from "./world";
 
 let t: Awaited<ReturnType<typeof freshDb>>;
@@ -15,8 +14,7 @@ const lineId = () => `line-${process.pid}-${seq++}`;
 beforeAll(async () => (t = await freshDb()));
 afterAll(() => t.close());
 beforeEach(async () => {
-  await t.db.dropDatabase();
-  await migrate(t.db);
+  await clearDb(t.db);
   await buildWorld(t.db);
   run = runner(t.client, t.db);
   await run((c, s, k) => receiveStock(c, s, k, { branchId: "BR-A", sku: COT, batchId: OLD, qty: 2 }));

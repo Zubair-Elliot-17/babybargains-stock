@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { cols } from "@/domain/collections";
 import { parseTerms, trends } from "@/domain/ledger/trends";
-import { migrate } from "@/seed/apply";
-import { freshDb } from "./helpers";
+import { clearDb, freshDb } from "./helpers";
 import { COT, TOY, buildWorld } from "./world";
 
 let t: Awaited<ReturnType<typeof freshDb>>;
@@ -19,8 +18,7 @@ const sale = (branchId: string, ago: number, lines: { sku: string; qty: number }
 beforeAll(async () => (t = await freshDb()));
 afterAll(() => t.close());
 beforeEach(async () => {
-  await t.db.dropDatabase();
-  await migrate(t.db);
+  await clearDb(t.db);
   await buildWorld(t.db);
   await cols(t.db).salesDays.insertMany([
     sale("BR-A", 25, [{ sku: TOY, qty: 2 }]), // earlier half of 30d

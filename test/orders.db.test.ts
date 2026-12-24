@@ -4,8 +4,8 @@ import { applyPriceList } from "@/domain/ledger/catalogue";
 import { cancelPurchaseOrder, createPurchaseOrder, listPurchaseOrders, receivePurchaseOrder, suggestOrderLines } from "@/domain/ledger/orders";
 import { checkLedgerInvariants } from "@/domain/ledger/read";
 import { receiveStock } from "@/domain/ledger/write";
-import { migrate, resetDemo } from "@/seed/apply";
-import { freshDb } from "./helpers";
+import { resetDemo } from "@/seed/apply";
+import { clearDb, freshDb } from "./helpers";
 import { COT, OLD, TOY, TOYB, buildWorld, runner } from "./world";
 
 let t: Awaited<ReturnType<typeof freshDb>>;
@@ -14,8 +14,7 @@ let run: ReturnType<typeof runner>;
 beforeAll(async () => (t = await freshDb()));
 afterAll(() => t.close());
 beforeEach(async () => {
-  await t.db.dropDatabase();
-  await migrate(t.db);
+  await clearDb(t.db);
   await buildWorld(t.db);
   await cols(t.db).suppliers.insertMany([
     { _id: "SUP-OAK", name: "Little Oak Ltd", adapter: "x" },
