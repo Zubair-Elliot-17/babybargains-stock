@@ -94,6 +94,7 @@ async function savePage(url, expiresAt) {
   if (missing.length && !(await statics.addAll(missing).then(() => true, () => false))) return;
   if (epoch !== started) return; // signed in or out meanwhile
   const headers = { "content-type": res.headers.get("content-type") ?? "text/html", "x-cached-at": String(Date.now()), "x-expires-at": String(expires) };
+  for (const h of ["content-security-policy", "x-content-type-options", "referrer-policy"]) if (res.headers.has(h)) headers[h] = res.headers.get(h);
   await pages.put(pageKey(target.href), new Response(html, { headers }));
 }
 

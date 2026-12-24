@@ -14,7 +14,10 @@ export function dbName(): string {
 }
 
 export function getClient(): Promise<MongoClient> {
-  g.__bbClient ??= new MongoClient(mongoUri(), { maxPoolSize: 5, maxIdleTimeMS: 60_000 }).connect();
+  g.__bbClient ??= new MongoClient(mongoUri(), { maxPoolSize: 5, maxIdleTimeMS: 60_000 }).connect().catch((err) => {
+    g.__bbClient = undefined; // the next request tries again
+    throw err;
+  });
   return g.__bbClient;
 }
 

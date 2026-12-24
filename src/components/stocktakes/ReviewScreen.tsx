@@ -22,6 +22,7 @@ export interface ReviewLine {
   clampedBy: number;
   quarantined: number;
   countedAt: string;
+  superseded?: boolean; // a newer approved count replaced this line, so it changes nothing
   lateMs?: number; // longest gap between count and arrival (counted offline)
 }
 
@@ -52,7 +53,8 @@ export function ReviewScreen(props: {
 
   const flagged = props.lines.filter((l) => l.flagged);
   const small = props.lines.filter((l) => !l.flagged && l.variance !== 0);
-  const matched = props.lines.filter((l) => l.variance === 0 && !l.flagged).length;
+  const replaced = props.lines.filter((l) => l.superseded && !l.flagged); // flagged ones carry the note in their row
+  const matched = props.lines.filter((l) => l.variance === 0 && !l.flagged && !l.superseded).length;
   const allAccepted = flagged.every((l) => accepted.has(l.key));
   const reviewable = props.status === "SUBMITTED" && !result;
   // Quarantined units never reach on-hand stock, so they don't move the net.
@@ -139,6 +141,7 @@ export function ReviewScreen(props: {
       )}
 
       {matched > 0 && <p className={styles.meta}>{count(matched, "line")} {matched === 1 ? "matches" : "match"} the system exactly.</p>}
+      {replaced.length > 0 && <p className={styles.meta}>Replaced by a newer count, no change: {replaced.map((l) => (l.batchCode ? `${l.productName} (${l.batchCode})` : l.productName)).join(", ")}.</p>}
       {props.lines.length === 0 && <p className={styles.empty}>No lines were counted.</p>}
 
       {reviewable && (
@@ -188,7 +191,7 @@ function LineTable({ lines, accept }: { lines: ReviewLine[]; accept?: { accepted
           <tr key={l.key}>
             <th scope="row">
               {l.productName}
-              <span className={styles.sub}>counted {when(l.countedAt)} UTC{l.clampedBy ? ` · ${l.clampedBy} sold since; adjustment capped` : ""}
+              <span className={styles.sub}>counted {when(l.countedAt)} UTC{l.clampedBy ? ` · ${l.clampedBy} sold since; adjustment capped` : ""}{l.superseded ? " · replaced by a newer count; no change" : ""}
                 {l.quarantined ? <> · <span className={styles.warn}>{`Recalled batch: ${count(l.quarantined, "found unit")} quarantined (${money(l.valuePence)} if sellable)`}</span></> : null}
                 {(l.lateMs ?? 0) > LATE_MS ? <> · <span className={styles.warn}>{`Counted offline, arrived ${duration(l.lateMs!)} later`}</span></> : null}</span>
             </th>

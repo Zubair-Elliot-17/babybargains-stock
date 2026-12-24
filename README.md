@@ -60,8 +60,8 @@ recorded or counted figures are solid.
 - Deterministic seed: 15 branches, 300 SKUs, 12 months, ~250k movements, ~125 MB.
 - Nightly server-side reset that removes visitor changes and shifts dates to end today, so the
   free Atlas tier never re-uploads the dataset.
-- Demo safety: signed session cookie, server-side role checks, per-session rate limits, plus a per-IP cap on recalls
-  (quarantine 1/hour), structured JSON logs per command, `/api/health`.
+- Demo safety: signed session cookie, server-side role checks, per-session rate limits, plus per-IP caps on every write
+  (quarantine 1/hour per session), structured JSON logs per command, `/api/health`.
 
 ## What's in Milestone 2: stocktake
 
@@ -118,7 +118,7 @@ Orders/imports and analytics are Milestone 4.
   sale posts every line oldest batch first, or none: short stock refuses the whole sale and marks each
   short line with what the system holds.
 - **Orders (manager):** pick a branch and supplier and the order prefills with that supplier's products
-  below reorder point, topped up to twice it. Receive deliveries in parts: each line lands in the batch
+  below reorder point, topped up to twice it (counting what is already on order). Receive deliveries in parts: each line lands in the batch
   named on its label (new batches are created, recalled ones refused) as `RECEIVED` movements tied to
   the order. An order can be cancelled until something arrives.
 - **Supplier delivery notes:** each supplier sends its own JSON format (five here, from nested shipments
@@ -133,7 +133,7 @@ Orders/imports and analytics are Milestone 4.
   other currencies). Products the list mentions that we don't stock are listed; the manager can add them
   by ticking them and filling in the category details a price list doesn't carry. Names allow letters, digits, punctuation
   and spaces only (no hidden or text-reversing characters). Demo guards: a price may move between half
-  and double, five lists per hour per visitor IP, and a product's first change keeps its seeded name
+  and double, five lists per hour per visitor IP, at most 10 renames per list, and a product's first change keeps its seeded name
   and price on the product, so the nightly reset restores them even if a list lands mid-reset.
 - **Stock (manager):** sellable on-hand per product for a branch or all branches, low stock first. With a
   branch chosen, each low row has an **Order** link that opens a supplier order for that branch with its

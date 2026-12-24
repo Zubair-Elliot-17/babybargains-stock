@@ -31,6 +31,34 @@ const post = (name: string, body: unknown, target?: string, input: z.ZodType<{ c
     run: async (_c, _s, _ctx, input) => ({ n: input.n, call: ++calls }),
   });
 
+describe("rate-limit budget", () => {
+  it("is given back when a command fails on our side, so the retry isn't refused", async () => {
+    token = createSession("manager").token;
+    let fail = true;
+    const quarantine = (commandId: string) =>
+      handleCommand(new Request("http://x/api", { method: "POST", body: JSON.stringify({ commandId, n: 1 }), headers: { "x-real-ip": "203.0.113.9" } }), {
+        name: "q",
+        role: "manager",
+        actionClass: "quarantine", // 1 an hour per session
+        input: Input,
+        run: async () => {
+          if (fail) throw new Error("write conflict");
+          return {};
+        },
+      });
+    const commandId = randomUUID();
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    expect((await quarantine(commandId)).status).toBe(500);
+    fail = false;
+    expect((await quarantine(commandId)).status).toBe(200);
+    expect((await quarantine(randomUUID())).status).toBe(429); // a success still counts
+    // Refused by their own session budget, they don't eat the address's 3 an hour: another session still gets in.
+    for (let i = 0; i < 3; i++) expect((await quarantine(randomUUID())).status).toBe(429);
+    token = createSession("manager").token;
+    expect((await quarantine(randomUUID())).status).toBe(200);
+  });
+});
+
 describe("commandId reuse", () => {
   it("replays the original result for the same command and body", async () => {
     token = createSession("manager").token;

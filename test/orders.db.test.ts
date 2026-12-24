@@ -133,6 +133,30 @@ describe("purchase orders", () => {
     expect(await suggestOrderLines(t.db, "BR-A", "SUP-OAK")).toEqual([{ sku: COT, name: "Test Cot · Oak", onHand: 0, reorderPoint: 2, qty: 4 }]);
   });
 
+  it("doesn't suggest again what an open order already covers", async () => {
+    await cols(t.db).stockPolicies.insertOne({ _id: `BR-A:${COT}`, branchId: "BR-A", sku: COT, reorderPoint: 2, overstockWeeks: 8 });
+    const { result } = await create([{ sku: COT, qty: 4 }]);
+    expect(await suggestOrderLines(t.db, "BR-A", "SUP-OAK")).toEqual([]);
+    await cols(t.db).purchaseOrders.updateOne({ _id: result._id }, { $set: { sentAt: new Date(Date.now() - 29 * 86_400_000) } });
+    expect(await suggestOrderLines(t.db, "BR-A", "SUP-OAK")).toMatchObject([{ sku: COT, qty: 4 }]); // too old to wait for
+    await cols(t.db).purchaseOrders.updateOne({ _id: result._id }, { $set: { sentAt: new Date() } });
+    await run((c, s, k) => cancelPurchaseOrder(c, s, k, { orderId: result._id }));
+    expect(await suggestOrderLines(t.db, "BR-A", "SUP-OAK")).toMatchObject([{ sku: COT, qty: 4 }]);
+  });
+
+  it("stores a price-list name starting with $ as text, not as a field reference", async () => {
+    await run((c, s, k) => applyPriceList(c, s, k, { supplierId: "SUP-OAK", list: { ref: "PL-$", items: [{ sku: COT, name: "$_id", price: 10000 }] } }));
+    expect((await cols(t.db).products.findOne({ _id: COT }))?.name).toBe("$_id");
+  });
+
+  it("refuses a price list that renames more than a handful of products (demo limit)", async () => {
+    const items = Array.from({ length: 11 }, (_, i) => ({ sku: `R-${i}`, name: `New ${i}`, price: 100 }));
+    await cols(t.db).products.insertMany(items.map((i) => ({ _id: i.sku, parentSku: i.sku, name: "Old", supplierId: "SUP-W", price: 100, batchTracked: false, category: "toy" as const, attributes: { ageMonthsMin: 0, material: "Wood" } })));
+    const apply = (ref: string, list: typeof items) => run((c, s, k) => applyPriceList(c, s, k, { supplierId: "SUP-W", list: { ref, items: list } }));
+    await expect(apply("PL-R1", items)).rejects.toMatchObject({ code: "TOO_MANY_RENAMES" });
+    await expect(apply("PL-R2", items.slice(0, 10))).resolves.toBeTruthy();
+  });
+
   it("applies a price list once, to that supplier's products only, and the nightly reset undoes it", async () => {
     const apply = (ref: string, items: { sku: string; name: string; price: number }[], supplierId = "SUP-OAK") =>
       run((c, s, k) => applyPriceList(c, s, k, { supplierId, list: { ref, items } }));
