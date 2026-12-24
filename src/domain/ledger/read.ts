@@ -231,11 +231,12 @@ export async function rebuildProjection(db: Db): Promise<void> {
 
 export interface StocktakePlan {
   stocktake: Stocktake;
-  lines: (PlannedLine & { countedAt: Date; lateMs: number; productName: string; batchCode?: string; supplierId: string })[];
+  lines: (PlannedLine & { countedAt: Date; lateMs: number; superseded: boolean; productName: string; batchCode?: string; supplierId: string })[];
   counts: Map<string, EffectiveCount>;
 }
 
-// Expected stock is evaluated at each line's countedAt: current onHand minus movements since.
+// Expected stock is evaluated at each line's countedAt: current onHand minus movements since. Another
+// stocktake's adjustment is a correction, not trading; an approved count newer than ours supersedes our line.
 export async function computeStocktakePlan(c: Cols, stocktakeId: string, session?: ClientSession): Promise<StocktakePlan> {
   const stocktake = await c.stocktakes.findOne({ _id: stocktakeId }, { session });
   if (!stocktake) throw new NotFound(`Stocktake ${stocktakeId} not found`);
@@ -255,7 +256,7 @@ export async function computeStocktakePlan(c: Cols, stocktakeId: string, session
     c.products.find({ _id: { $in: skus } }, { session, projection: { name: 1, price: 1, supplierId: 1 } }).toArray(),
     c.inventory.find({ branchId, sku: { $in: skus } }, { session }).toArray(),
     c.movements
-      .find({ branchId, sku: { $in: skus }, at: { $gt: minCountedAt } }, { session, projection: { sku: 1, batchId: 1, qty: 1, at: 1 } })
+      .find({ branchId, sku: { $in: skus }, at: { $gt: minCountedAt } }, { session, projection: { sku: 1, batchId: 1, qty: 1, at: 1, refType: 1, refId: 1 } })
       .toArray(),
     c.batches
       .find({ sku: { $in: skus }, status: "ACTIVE", batchCode: { $ne: UNBATCHED } }, { session, projection: { sku: 1, receivedAt: 1 } })
@@ -271,14 +272,26 @@ export async function computeStocktakePlan(c: Cols, stocktakeId: string, session
     if (!cur || b.receivedAt.getTime() > cur.at) newest.set(b.sku, { id: b._id, at: b.receivedAt.getTime() });
   }
 
+  const approvedAt = stocktake.status === "APPROVED" ? stocktake.approvedAt!.getTime() : Infinity;
+  // Approved before us (or at all, while ours is pending). Read from their counts: a count that matched posts nothing.
+  const others = await c.stocktakes
+    .find({ branchId, status: "APPROVED", _id: { $ne: stocktakeId }, approvedAt: { $lte: new Date(Number.isFinite(approvedAt) ? approvedAt : 8.64e15) } }, { session, projection: { _id: 1 } })
+    .toArray();
+  const newerCounts = await c.stocktakeLines
+    .find({ stocktakeId: { $in: others.map((o) => o._id) }, sku: { $in: skus }, countedAt: { $gt: minCountedAt } }, { session, projection: { sku: 1, batchId: 1, countedAt: 1 } })
+    .toArray();
   const lines = [...counts.values()].map((x) => {
     const product = productById.get(x.sku);
     if (!product) throw new NotFound(`Product ${x.sku} not found`);
     const relevant = rows.filter((r) => r.sku === x.sku && (!x.batchId || r.batchId === x.batchId));
-    const since = later
-      .filter((m) => m.sku === x.sku && (!x.batchId || m.batchId === x.batchId) && m.at > x.countedAt)
-      .reduce((n, m) => n + m.qty, 0);
-    const expected = relevant.reduce((n, r) => n + r.onHand, 0) - since;
+    let since = 0;
+    const superseded = newerCounts.some((l) => l.sku === x.sku && (!x.batchId || l.batchId === x.batchId) && l.countedAt > x.countedAt);
+    for (const m of later) {
+      if (m.sku !== x.sku || (x.batchId && m.batchId !== x.batchId) || m.at <= x.countedAt) continue;
+      // Posted after our own approval, it is just a later change, so an approved review keeps what it showed.
+      if (m.refType !== "stocktake" || m.refId === stocktakeId || m.at.getTime() > approvedAt) since += m.qty;
+    }
+    const expected = superseded ? x.counted : relevant.reduce((n, r) => n + r.onHand, 0) - since;
     const lots: Lot[] = relevant
       .filter((r) => r.onHand > 0 && batchById.has(r.batchId))
       .map((r) => {
@@ -291,7 +304,7 @@ export async function computeStocktakePlan(c: Cols, stocktakeId: string, session
     );
     const late = lateMs.get(x.key) ?? 0;
     // A late line is flagged even when it matches: a back-dated count could hide a variance.
-    return { ...planned, flagged: planned.flagged || late > LATE_MS, countedAt: x.countedAt, lateMs: late, productName: product.name, batchCode: x.batchId ? batchById.get(x.batchId)?.batchCode : undefined, supplierId: product.supplierId };
+    return { ...planned, superseded, flagged: planned.flagged || late > LATE_MS, countedAt: x.countedAt, lateMs: late, productName: product.name, batchCode: x.batchId ? batchById.get(x.batchId)?.batchCode : undefined, supplierId: product.supplierId };
   });
   return { stocktake, lines, counts };
 }

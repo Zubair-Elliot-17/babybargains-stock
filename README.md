@@ -120,7 +120,7 @@ Orders/imports and analytics are Milestone 4.
   sale posts every line oldest batch first, or none: short stock refuses the whole sale and marks each
   short line with what the system holds.
 - **Orders (manager):** pick a branch and supplier and the order prefills with that supplier's products
-  below reorder point, topped up to twice it. Receive deliveries in parts: each line lands in the batch
+  below reorder point, topped up to twice it (counting what is already on order). Receive deliveries in parts: each line lands in the batch
   named on its label (new batches are created, recalled ones refused) as `RECEIVED` movements tied to
   the order. An order can be cancelled until something arrives.
 - **Supplier delivery notes:** each supplier sends its own JSON format (five here, from nested shipments

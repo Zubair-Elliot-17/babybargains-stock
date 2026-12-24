@@ -40,7 +40,7 @@ export async function applyPriceList(c: Cols, s: ClientSession, ctx: CommandCtx,
       changes.map((ch) => ({
         updateOne: {
           filter: { _id: ch.sku },
-          update: [{ $set: { seedName: { $ifNull: ["$seedName", "$name"] }, seedPrice: { $ifNull: ["$seedPrice", "$price"] }, name: ch.after.name, price: ch.after.price } }],
+          update: [{ $set: { seedName: { $ifNull: ["$seedName", "$name"] }, seedPrice: { $ifNull: ["$seedPrice", "$price"] }, name: { $literal: ch.after.name }, price: ch.after.price } }],
         },
       })),
       { session: s },
