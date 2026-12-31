@@ -34,7 +34,6 @@ export default async function ManagerLayout({ children }: { children: React.Reac
   return (
     <div className={styles.shell}>
       <a className="skip-link" href="#main">Skip to content</a>
-      <div className={styles.demobar} role="note">Demo data resets nightly 03:00 UTC{reset}</div>
       <nav className={styles.mast} aria-label="Main">
         <Wordmark />
         <NavLinks items={ITEMS} awaiting={awaiting} />
@@ -43,6 +42,14 @@ export default async function ManagerLayout({ children }: { children: React.Reac
           <button className="btn" type="submit">Sign out</button>
         </form>
       </nav>
+      <div className={styles.topbar}>
+        <form action="/stock" method="get" role="search" aria-label="Products" className={styles.find}>
+          <label htmlFor="find" className="sr-only">Search products</label>
+          <input id="find" name="q" type="search" className="input" placeholder="Search products or SKU" autoComplete="off" />
+          <button className="btn" type="submit" aria-label="Search"><span className={styles.glass} data-icon="search" aria-hidden /></button>
+        </form>
+        <div className={styles.note} role="note">Demo data resets nightly 03:00 UTC{reset}</div>
+      </div>
       <main id="main" tabIndex={-1} className={styles.content}>{children}</main>
     </div>
   );

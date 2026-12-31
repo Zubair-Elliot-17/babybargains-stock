@@ -83,3 +83,54 @@
   align-items: center;
   gap: 0 var(--space-3);
 }
+
+.category {
+  text-transform: capitalize;
+}
+
+.level {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.qty {
+  min-width: 4ch;
+  text-align: right;
+  font-weight: 600;
+}
+
+/* Stock against its reorder point, marked at the halfway tick. */
+.bar {
+  position: relative;
+  width: 112px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-hairline);
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+
+.bar[data-status="low"] > span {
+  background: var(--color-amber);
+}
+
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  background: var(--color-surface);
+}
+
+@media (max-width: 767px) {
+  .bar {
+    width: 88px;
+  }
+}

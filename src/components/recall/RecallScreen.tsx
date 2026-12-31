@@ -138,14 +138,15 @@ export function RecallScreen({ data }: { data: RecallData }) {
       </header>
 
       <dl className={styles.strip} aria-describedby="strip-legend">
-        <Stat label="Received" value={state.totals.received} />
-        <Stat label="Sold" sub="FIFO-attributed" value={state.totals.sold} estimated tip="Estimated: tills don't record batches, so sales are assigned oldest batch first." />
-        <Stat label="On shelf" sub="expected" value={state.totals.onHand} estimated tip="Estimated from the ledger. Shown solid with a date once a batch-level stocktake confirms it." />
+        <Stat icon="truck" label="Received" value={state.totals.received} />
+        <Stat icon="money" tone="slate" label="Sold" sub="FIFO-attributed" value={state.totals.sold} estimated tip="Estimated: tills don't record batches, so sales are assigned oldest batch first." />
+        <Stat icon="layers" tone="warning" label="On shelf" sub="expected" value={state.totals.onHand} estimated tip="Estimated from the ledger. Shown solid with a date once a batch-level stocktake confirms it." />
         <Stat
+          icon="out"
           label="Quarantined"
           sub={state.totals.found ? `includes ${state.totals.found} found in a stocktake` : undefined}
           value={state.totals.quarantined}
-          tone={state.totals.quarantined ? "recall" : undefined}
+          tone={state.totals.quarantined ? "recall" : "slate"}
         />
       </dl>
       <p id="strip-legend" className={styles.legend}>
@@ -292,10 +293,11 @@ export function RecallScreen({ data }: { data: RecallData }) {
   );
 }
 
-function Stat(props: { label: string; value: number; sub?: string; estimated?: boolean; tip?: string; tone?: "recall" }) {
+function Stat(props: { icon: string; label: string; value: number; sub?: string; estimated?: boolean; tip?: string; tone?: "recall" | "warning" | "slate" }) {
   return (
     <div className={styles.stat}>
       <dt>
+        <span className={`icon ${styles.statIcon}`} data-icon={props.icon} data-tone={props.tone} aria-hidden />
         {props.label}
         {props.sub && <span className={styles.statSub}> {props.sub}</span>}
       </dt>

@@ -50,11 +50,16 @@ export default async function StocktakesPage({ searchParams }: { searchParams: P
             <tbody>
               {rows.map((s: StocktakeSummary) => (
                 <tr key={s._id}>
-                  <th scope="row">{s.branchName}</th>
+                  <th scope="row">
+                    <span className="item">
+                      <span className="icon" data-icon="check" data-tone={tab === "SUBMITTED" ? "warning" : tab === "OPEN" ? "slate" : undefined} aria-hidden />
+                      {s.branchName}
+                    </span>
+                  </th>
                   <td data-label="Clerk">{s.clerkLabel}</td>
                   <td className="num" data-label="Products counted">{s.productsCounted}</td>
                   <td data-label={tab === "OPEN" ? "Started" : tab === "SUBMITTED" ? "Submitted" : "Approved"}>{when(tab === "OPEN" ? s.openedAt : tab === "SUBMITTED" ? s.submittedAt! : s.approvedAt!)} UTC</td>
-                  <td>{tab !== "OPEN" && <Link href={`/stocktakes/${s._id}`}>{tab === "SUBMITTED" ? "Review" : "View"}</Link>}</td>
+                  <td>{tab !== "OPEN" && <Link className={tab === "SUBMITTED" ? "btn btn-primary" : "btn"} href={`/stocktakes/${s._id}`}>{tab === "SUBMITTED" ? "Review" : "View"}</Link>}</td>
                 </tr>
               ))}
             </tbody>

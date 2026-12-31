@@ -4,6 +4,7 @@ import { cols } from "@/domain/collections";
 import { listPurchaseOrders, suggestOrderLines } from "@/domain/ledger/orders";
 import { getDb } from "@/lib/db";
 import { when } from "@/lib/format";
+import { Stats } from "@/components/Stats";
 import { NewOrder, OrderActions } from "@/components/manage/OrdersScreen";
 import styles from "@/components/manage/manage.module.css";
 
@@ -30,7 +31,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         c.products.find({ supplierId: supplier._id }, { projection: { name: 1 } }).sort({ name: 1 }).toArray(),
       ])
     : [[], []];
-  const open = orders.filter((o) => o.status === "SENT" || o.status === "PARTIAL").length;
+  const openOrders = orders.filter((o) => o.status === "SENT" || o.status === "PARTIAL");
+  const open = openOrders.length;
+  const due = openOrders.reduce((n, o) => n + o.lines.reduce((m, l) => m + Math.max(0, l.ordered - l.received), 0), 0);
 
   return (
     <>
@@ -39,6 +42,15 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <p>Send purchase orders to suppliers, then receive deliveries against them. <Link href="/orders/price-list">Supplier price lists</Link> update product names and prices.</p>
       </header>
       {orders.some((o) => o._id === params.created) && <p className="banner" role="status">Order {params.created} sent.</p>}
+
+      <Stats
+        items={[
+          { label: "Open orders", value: open, icon: "truck", hint: "in recent orders" },
+          { label: "Units due", value: due, icon: "layers", tone: "slate", hint: "in recent orders" },
+          { label: "Partly delivered", value: openOrders.filter((o) => o.status === "PARTIAL").length, icon: "low", tone: "warning", hint: "in recent orders" },
+          { label: "Fully received", value: orders.filter((o) => o.status === "RECEIVED").length, icon: "check", tone: "coral", hint: "in recent orders" },
+        ]}
+      />
 
       <section className="panel" aria-labelledby="new-order">
         <h2 id="new-order">New order</h2>
@@ -93,7 +105,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 const received = o.lines.reduce((n, l) => n + l.received, 0);
                 return (
                   <tr key={o._id}>
-                    <th scope="row" className="mono">{o._id}</th>
+                    <th scope="row">
+                      <span className="item">
+                        <span className="icon" data-icon="truck" data-tone={o.status === "PARTIAL" ? "warning" : o.status === "CANCELLED" ? "slate" : undefined} aria-hidden />
+                        <span className="mono">{o._id}</span>
+                      </span>
+                    </th>
                     <td data-label="Branch">{o.branchName}</td>
                     <td data-label="Supplier">{o.supplierName}</td>
                     <td data-label="Sent">{when(o.sentAt)} UTC</td>

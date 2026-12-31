@@ -114,6 +114,11 @@
   color: var(--color-ink-muted);
 }
 
+.statIcon {
+  display: grid;
+  margin-bottom: var(--space-2);
+}
+
 .statSub {
   font-weight: 400;
 }

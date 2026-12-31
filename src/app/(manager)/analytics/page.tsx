@@ -7,8 +7,10 @@ import { CATEGORY_LABELS as CATEGORIES } from "@/domain/ledger/trends";
 import { getDb } from "@/lib/db";
 import { money, moneyShort, moneyWhole, when } from "@/lib/format";
 import { count } from "@/lib/plural";
-import { BarList, Meter } from "@/components/charts/BarList";
 import { Change } from "@/components/charts/Change";
+import { CATEGORY_COLORS, Donut } from "@/components/charts/Donut";
+import { IconChip } from "@/components/charts/Icon";
+import { Meter } from "@/components/charts/Meter";
 import { MetricChart, type Metric } from "@/components/charts/MetricChart";
 import { niceCeil } from "@/components/charts/scale";
 import charts from "@/components/charts/charts.module.css";
@@ -35,7 +37,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const rangeHref = (range: string) => `/analytics?${new URLSearchParams({ range, ...(branchId && { branch: branchId }), ...(category && { category }) })}`;
 
   // The three chart metrics, all preformatted here.
-  const metric = (id: string, label: string, pick: (s: { pence: number; units: number }) => number | null, text: (v: number) => string, axis: (v: number) => string): Metric => {
+  const metric = (id: Metric["id"], label: string, pick: (s: { pence: number; units: number }) => number | null, text: (v: number) => string, axis: (v: number) => string): Metric => {
     const values = a.points.map(pick);
     const previous = a.previous ? a.points.map((p) => pick(p.previous!)) : null;
     const max = niceCeil(Math.max(1, ...[...values, ...(previous ?? [])].map((v) => v ?? 0)));
@@ -64,6 +66,26 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const branchPeak = Math.max(0, ...a.branches.map((b) => b.pence));
   const productPeak = a.topProducts[0]?.pence ?? 0;
   const nothingSold = <p className={styles.meta}>No sales in the last {phrase}.</p>;
+
+  const topProducts = (
+    <section className="panel" aria-labelledby="top">
+      <h2 id="top">Top products</h2>
+      {a.topProducts.length === 0 ? nothingSold : (
+        <table>
+          <thead><tr><th scope="col">Product</th><th scope="col" className="num">Items</th><th scope="col" className="num">Sales</th></tr></thead>
+          <tbody>
+            {a.topProducts.map((p) => (
+              <tr key={p.sku}>
+                <th scope="row">{p.name}</th>
+                <td className="num">{units(p.units)}</td>
+                <td className="num">{moneyWhole(p.pence)}<Meter value={p.pence} max={productPeak} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
 
   return (
     <>
@@ -95,50 +117,40 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </form>
       </header>
 
-      <p className={`panel ${charts.summary}`}>{summary(a)}</p>
+      <div className={charts.summary}>
+        <IconChip name="note" />
+        <p>{summary(a)}</p>
+      </div>
 
-      <section className={styles.section} aria-labelledby="overview">
-        <h2 id="overview" className="sr-only">Sales over time</h2>
-        {selling || a.previous?.units ? (
-          // Keyed so a new range or filter starts with no day picked.
-          <MetricChart key={rangeHref(period)} metrics={metrics} names={a.points.map((p) => day(p.date))} unit={bucket === 7 ? "week" : "day"} phrase={phrase} />
-        ) : <p className="panel">No sales in the last {phrase}. Try a longer date range.</p>}
-      </section>
-
-      <div className={`${styles.grid} ${styles.section}`}>
-        <section className="panel" aria-labelledby="top">
-          <h2 id="top">Top products</h2>
-          {a.topProducts.length === 0 ? nothingSold : (
-            <table>
-              <thead><tr><th scope="col">Product</th><th scope="col" className="num">Items</th><th scope="col" className="num">Sales</th></tr></thead>
-              <tbody>
-                {a.topProducts.map((p) => (
-                  <tr key={p.sku}>
-                    <th scope="row">{p.name}</th>
-                    <td className="num">{units(p.units)}</td>
-                    <td className="num">{moneyWhole(p.pence)}<Meter value={p.pence} max={productPeak} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+      <div className={`${charts.lead} ${styles.section}`}>
+        <section aria-labelledby="overview">
+          <h2 id="overview" className="sr-only">Sales over time</h2>
+          {selling || a.previous?.units ? (
+            // Keyed so a new range or filter starts with no day picked.
+            <MetricChart key={rangeHref(period)} metrics={metrics} names={a.points.map((p) => day(p.date))} unit={bucket === 7 ? "week" : "day"} phrase={phrase} />
+          ) : <p className="panel">No sales in the last {phrase}. Try a longer date range.</p>}
         </section>
-
-        {!category && (
+        {category ? topProducts : (
           <section className="panel" aria-labelledby="categories">
             <h2 id="categories">Sales by category</h2>
             {a.categories.length === 0 ? nothingSold : (
-              <BarList
+              <Donut
                 label={`Sales by category, last ${phrase}: ${CATEGORIES[a.categories[0].category]} sold the most.`}
                 caption={`Sales by category, last ${phrase}`}
                 head={["Category", "Sales"]}
-                bars={a.categories.map((c) => ({ name: CATEGORIES[c.category], value: c.pence, text: moneyShort(c.pence) }))}
+                total={moneyShort(a.totals.pence)}
+                // Colour follows the category, not its rank.
+                slices={a.categories.map((c) => ({ name: CATEGORIES[c.category], value: c.pence, text: moneyShort(c.pence), color: CATEGORY_COLORS[c.category] }))}
               />
             )}
           </section>
         )}
+      </div>
 
-        <section className="panel" aria-labelledby="branches" style={{ gridColumn: "1 / -1" }}>
+      {!category && <div className={styles.section}>{topProducts}</div>}
+
+      <div className={styles.section}>
+        <section className="panel" aria-labelledby="branches">
           <h2 id="branches">Sales by branch</h2>
           <table>
             <thead><tr><th scope="col">Branch</th><th scope="col" className="num">Sales</th><th scope="col" className="num">Change</th></tr></thead>
@@ -156,9 +168,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       </div>
 
       <h2>Needs attention</h2>
-      <div className={styles.grid}>
+      <div className={charts.triple}>
         <section className="panel" aria-labelledby="low">
-          <h3 id="low">Running low · {a.lowStockTotal}</h3>
+          <div className={charts.head}><IconChip name="low" tone="amber" /><h3 id="low">Running low · {a.lowStockTotal}</h3></div>
           {a.lowStock.length === 0 ? <p className={styles.meta}>Nothing needs restocking.</p> : (
             <table>
               <thead><tr><th scope="col">Product and branch</th><th scope="col" className="num">Left</th><th scope="col"><span className="sr-only">Order</span></th></tr></thead>
@@ -178,7 +190,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </section>
 
         <section className="panel" aria-labelledby="unsold">
-          <h3 id="unsold">Not selling · {a.deadStockTotal}</h3>
+          <div className={charts.head}><IconChip name="idle" tone="coral" /><h3 id="unsold">Not selling · {a.deadStockTotal}</h3></div>
           {a.deadStock.length === 0 ? <p className={styles.meta}>Everything in stock has sold in the last {DEAD_DAYS} days.</p> : (
             <>
               <p className={styles.meta}>No sales in {DEAD_DAYS} days. {moneyWhole(a.deadStockValuePence)} of stock at shop prices.</p>
@@ -200,7 +212,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </section>
 
         <section className="panel" aria-labelledby="late">
-          <h3 id="late">Late orders · {a.overdueOrders.length}</h3>
+          <div className={charts.head}><IconChip name="late" tone="coral" /><h3 id="late">Late orders · {a.overdueOrders.length}</h3></div>
           {a.overdueOrders.length === 0 ? <p className={styles.meta}>No order has been waiting more than {OVERDUE_DAYS} days.</p> : (
             <table>
               <thead><tr><th scope="col">Order</th><th scope="col">Sent</th><th scope="col" className="num">Items due</th></tr></thead>

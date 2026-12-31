@@ -3,7 +3,7 @@ import { requireManagerPage } from "@/auth/session";
 import { cols } from "@/domain/collections";
 import { CATEGORY_LABELS, MAX_TERMS, parseTerms, RANGES, termKey, trends, type Range, type Term } from "@/domain/ledger/trends";
 import { getDb } from "@/lib/db";
-import { Meter } from "@/components/charts/BarList";
+import { Meter } from "@/components/charts/Meter";
 import { SeriesKey, TrendChart } from "@/components/charts/TrendChart";
 import charts from "@/components/charts/charts.module.css";
 import styles from "@/components/manage/manage.module.css";
@@ -95,14 +95,13 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
 
       <section className={`panel ${styles.section}`} aria-labelledby="interest">
         <h2 id="interest">Interest over time · {RANGES[range].label}</h2>
-        <ul className={charts.legend} aria-label="Compared">
+        <ul className={charts.compared} aria-label="Compared">
           {t.terms.map((s, i) => (
             <li key={s.key}>
-              <SeriesKey i={i} />
-              {s.name} <strong>{s.avg}</strong>
-              <span className={styles.meta}>avg</span>
+              <span className={charts.comparedName}><SeriesKey i={i} />{s.name}</span>
+              <span><strong>{s.avg}</strong> <span className={styles.meta}>avg</span></span>
               {terms.length > 1 && (
-                <Link className={styles.rowAction} href={href(terms.filter((x) => termKey(x) !== s.key))} aria-label={`Remove ${s.name}`}>×</Link>
+                <Link className={`${styles.rowAction} ${charts.remove}`} href={href(terms.filter((x) => termKey(x) !== s.key))} aria-label={`Remove ${s.name}`}>×</Link>
               )}
             </li>
           ))}
@@ -148,7 +147,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
         )}
       </section>
 
-      <div className={`${styles.grid} ${styles.section}`}>
+      <div className={`${charts.pair} ${styles.section}`}>
         <section className="panel" aria-labelledby="top">
           <h2 id="top">Related products · top</h2>
           {t.top.length === 0 ? <p className={styles.meta}>No sales in the period.</p> : (

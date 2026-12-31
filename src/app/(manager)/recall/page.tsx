@@ -129,12 +129,14 @@ function RecentRecalls({ recent }: { recent: { batchCode: string; recalledAt: Da
         <ul className={styles.recent}>
           {recent.map((r) => (
             <li key={r.batchCode}>
+              <span className="icon" data-icon="low" data-tone="recall" aria-hidden />
               <Link className="mono" href={`/recall?batch=${encodeURIComponent(r.batchCode)}`}>{r.batchCode}</Link>{" "}
               <span className="pill pill-recall">Quarantined</span>
               <span className={styles.muted}>{r.recalledAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
             </li>
           ))}
           <li>
+            <span className="icon" data-icon="box" aria-hidden />
             <Link className="mono" href="/recall?batch=B-4471">B-4471</Link> <span className="pill pill-active">Example</span>
             <span className={styles.muted}>An active batch to try a recall on</span>
           </li>
