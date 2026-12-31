@@ -55,10 +55,15 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
     <>
       <header className="page-head">
         <h1>Transfers · {n ? `${count(n, "suggestion")}${to ? ` into ${to.name}` : ""}` : "nothing to move"}</h1>
-        <p>
-          Stock from branches with more than their overstock weeks of cover, to branches below their reorder point. Cover uses sales
-          from the last {VELOCITY_WEEKS} full weeks of sales, counting only the days a branch had stock. Accepting dispatches the stock, oldest batches first; it reaches the receiving branch when a clerk there confirms it.
-        </p>
+        <p>Move spare stock to branches that are running low.</p>
+        <details>
+          <summary>How this works</summary>
+          <p>
+            A branch can send stock when it holds more weeks of stock than its limit, and receive it when it drops below its minimum.
+            Weeks of stock are estimated from the last {VELOCITY_WEEKS} full weeks of sales, counting only the days the branch had stock.
+            Accepting dispatches the stock, oldest batches first. It reaches the receiving branch when a clerk there confirms it.
+          </p>
+        </details>
         <form className={`${styles.filter} toolbar`} action="/transfers" method="get">
           <div>
             <label htmlFor="to">Receiving branch</label>
@@ -93,7 +98,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       <TransfersScreen
         rows={view.suggestions}
         categories={categories}
-        emptyText={to ? `No transfers into ${to.name} right now.` : "No branch is both over its cover and able to help one below its reorder point."}
+        emptyText={to ? `No transfers into ${to.name} right now.` : "No branch has spare stock for one that is running low."}
       />
       {inTransit.length > 0 && (
         <section className={`panel ${styles.inTransit}`} aria-labelledby="in-transit">

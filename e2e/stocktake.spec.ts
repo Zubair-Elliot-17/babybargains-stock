@@ -18,7 +18,7 @@ async function findAndChoose(page: Page, text: string) {
 test("@phone clerk counts blind, repeats a product, and submits", async ({ page }, info) => {
   await signInClerk(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Count stock · Leeds Kirkgate");
-  await expect(page.getByText(/^Last stocktake: Submitted/)).toBeVisible(); // seeded approved one, or an earlier run's submission
+  await expect(page.getByText(/^Last stocktake: (Submitted|Approved)/)).toBeVisible(); // seeded approved one, or an earlier run's submission
 
   await page.getByRole("button", { name: /Start stocktake|Resume stocktake/ }).click();
   await page.waitForURL(/\/count\/ST-/);

@@ -26,7 +26,7 @@ export default async function ClerkHome() {
       <h1>Count stock · {branch?.name}</h1>
       {latest && latest.status !== "OPEN" && (
         <p className={styles.status} role="status">
-          Last stocktake: {latest.status === "APPROVED" ? `Submitted → Approved ${fmt(latest.approvedAt!)} UTC` : `Submitted ${fmt(latest.submittedAt!)} UTC · waiting for manager`}
+          Last stocktake: {latest.status === "APPROVED" ? `Approved ${fmt(latest.approvedAt!)} UTC` : `Submitted ${fmt(latest.submittedAt!)} UTC · waiting for manager`}
         </p>
       )}
       <StartStocktake
@@ -35,7 +35,7 @@ export default async function ClerkHome() {
         leadLabel={open?.clerkLabel ?? ""}
       />
       <IncomingTransfers rows={incoming} />
-      <p className={styles.hint}>Counts are blind: you won&apos;t see the system&apos;s quantities. Scan or search each product, count it, save, repeat.</p>
+      <p className={styles.hint}>You won&apos;t see what the system expects. Scan or search each product, count it, then save.</p>
     </div>
   );
 }

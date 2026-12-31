@@ -55,7 +55,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <Stats
         items={[
           { label: "Products", value: rows.length, icon: "box", hint: "in this view" },
-          { label: "Low stock", value: low, icon: "low", tone: "warning", hint: "below reorder point" },
+          { label: "Low stock", value: low, icon: "low", tone: "warning", hint: "below the minimum level" },
           { label: "Out of stock", value: out, icon: "out", tone: "coral", hint: "none to sell" },
           { label: "Units on hand", value: units, icon: "layers", tone: "slate", hint: branchName ?? "across all branches" },
         ]}
@@ -67,7 +67,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
               <th scope="col">Product</th>
               <th scope="col">Category</th>
               <th scope="col">On hand</th>
-              <th scope="col" className="num">Reorder point</th>
+              <th scope="col" className="num">Minimum</th>
               <th scope="col">Status</th>
               {branchId && <th scope="col"><span className="sr-only">Order</span></th>}
             </tr>
@@ -100,7 +100,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                       </span>
                     </span>
                   </td>
-                  <td className="num" data-label="Reorder point">{r.reorderPoint || "–"}</td>
+                  <td className="num" data-label="Minimum">{r.reorderPoint || "–"}</td>
                   <td data-label="Status">
                     <span className={styles.lowAt}>
                       {status === "out" && <span className="pill pill-out">Out of stock</span>}
