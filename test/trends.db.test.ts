@@ -63,6 +63,21 @@ describe("trends", () => {
     expect(none.top).toEqual([]);
   });
 
+  it("ends at the last day with sales when the demo data trails, ignoring visitor sales", async () => {
+    await cols(t.db).salesDays.deleteMany({});
+    const visitor = sale("BR-B", 0, [{ sku: TOY, qty: 9 }]);
+    await cols(t.db).salesDays.insertMany([sale("BR-A", 2, [{ sku: TOY, qty: 4 }]), { ...visitor, lines: visitor.lines.map((l) => ({ ...l, origin: "visitor" as const })) }]);
+    const r = await trends(t.db, { terms: [{ kind: "sku", id: TOY }], range: "30d", now: NOW });
+    expect(r.buckets.at(-1)).toBe("2026-06-28");
+    expect(r.terms[0].units).toBe(4);
+    expect(r.terms[0].values.at(-1)).toBe(100);
+    // Up to date (sales yesterday): today, visitor sales and all, is the last day.
+    await cols(t.db).salesDays.insertOne(sale("BR-A", 1, [{ sku: TOY, qty: 1 }]));
+    const now = await trends(t.db, { terms: [{ kind: "sku", id: TOY }], range: "30d", now: NOW });
+    expect(now.buckets.at(-1)).toBe("2026-06-30");
+    expect(now.terms[0].units).toBe(14);
+  });
+
   it("splits a weekly bucket that straddles the halfway day", async () => {
     await cols(t.db).salesDays.deleteMany({});
     // 90d = 91 days, half = 45: 46 and 45 days ago are either side of it but in the same week (bucket 6).

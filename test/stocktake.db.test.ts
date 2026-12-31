@@ -184,12 +184,13 @@ describe("stocktake lifecycle", () => {
 
   it("'count as zero' records uncounted products, and surplus with no active batch goes to UNBATCHED", async () => {
     const st = (await open()).result;
+    await count(st._id, TOY, 4); // half of the branch's stocked products
     await run((c, s, k) => submitStocktake(c, s, k, { stocktakeId: st._id, sid: "clerk-1", uncounted: "zero" }));
     const plan = await computeStocktakePlan(cols(t.db), st._id);
     expect(plan.lines.map((l) => [l.key, l.counted, l.variance]).sort()).toEqual([
       [`${COT}|${OLD}`, 0, -2],
       [`${COT}|${NEW}`, 0, -3],
-      [`${TOY}|`, 0, -4],
+      [`${TOY}|`, 4, 0],
     ]);
 
     // Found stock for a SKU whose only batch is recalled.
@@ -204,6 +205,28 @@ describe("stocktake lifecycle", () => {
     const unbatched = await cols(t.db).batches.findOne({ batchCode: "UNBATCHED", sku: TOY });
     expect(unbatched).toMatchObject({ status: "ACTIVE", createdOrigin: "visitor" });
     expect(await onHand(unbatched!._id)).toBe(2);
+  });
+
+  it("refuses 'count as zero' until at least half the branch's stocked products are counted", async () => {
+    const st = (await open()).result;
+    const zero = () => run((c, s, k) => submitStocktake(c, s, k, { stocktakeId: st._id, sid: "clerk-1", uncounted: "zero" }));
+    await expect(zero()).rejects.toMatchObject({ code: "TOO_FEW_COUNTED", message: expect.stringContaining("0 of 2") });
+    expect(await cols(t.db).stocktakeLines.countDocuments()).toBe(0);
+    await count(st._id, TOY, 0); // a counted zero is a count
+    await zero();
+  });
+
+  it("'count as zero' zeroes an uncounted product that isn't batch-tracked", async () => {
+    const st = (await open()).result;
+    await count(st._id, COT, 2, OLD);
+    await run((c, s, k) => submitStocktake(c, s, k, { stocktakeId: st._id, sid: "clerk-1", uncounted: "zero" }));
+    const plan = await computeStocktakePlan(cols(t.db), st._id);
+    expect(plan.lines.find((l) => l.key === `${TOY}|`)).toMatchObject({ counted: 0 });
+  });
+
+  it("allows 'count as zero' at a branch that stocks nothing", async () => {
+    const st = (await run((c, s, k) => openStocktake(c, s, k, { branchId: "BR-B", sid: "clerk-1", clerkLabel: "C" }))).result;
+    await run((c, s, k) => submitStocktake(c, s, k, { stocktakeId: st._id, sid: "clerk-1", uncounted: "zero" }));
   });
 
   it("is idempotent for a resent count line and rejects lines after submit", async () => {

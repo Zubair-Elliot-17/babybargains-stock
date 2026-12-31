@@ -58,6 +58,24 @@ describe("transfer suggestions from the ledger", () => {
     expect(await sold(23.99)).toBe(4);
   });
 
+  it("ends the velocity window at the last day with sales when the demo data trails, and Accept agrees", async () => {
+    const dayStart = new Date(new Date().toISOString().slice(0, 10)).getTime();
+    // Seeded sales stop two days ago: move the window-opening sale inside what becomes the window.
+    await run((c, s, k) => receiveStock(c, s, k, { branchId: "BR-B", sku: TOY, batchId: TOYB, qty: 1 }), { now: new Date(dayStart - 58 * DAY) });
+    await run((c, s, k) => recordSale(c, s, k, { branchId: "BR-B", lines: [{ sku: TOY, qty: 1 }] }), { now: new Date(dayStart - 58 * DAY + 1) });
+    const day = (ago: number) => new Date(dayStart - ago * DAY);
+    await cols(t.db).salesDays.insertOne({ _id: "BR-B:seeded", branchId: "BR-B", day: day(2), lines: [{ sku: TOY, qty: 1, unitPrice: 500, allocations: [], origin: "seed" }] });
+    const [toy] = await loadTransferInputs(cols(t.db), new Date(), { skus: [TOY] });
+    // Window is days -57 to -2: yesterday's 3 sales are past its end, the day -58 sale before its start.
+    expect(toy.branches.find((b) => b.branchId === "BR-B")!.soldInWindow).toBe(0);
+    await cols(t.db).salesDays.updateOne({ _id: "BR-B:seeded" }, { $set: { day: day(3) } });
+    const [older] = await loadTransferInputs(cols(t.db), new Date(), { skus: [TOY] });
+    expect(older.branches.find((b) => b.branchId === "BR-B")!.soldInWindow).toBe(1); // day -58 is now inside
+    const view = await listTransferSuggestions(t.db, { to: "BR-B" });
+    const s = view.suggestions.find((x) => x.sku === COT)!;
+    await run((c, ss, k) => acceptTransferSuggestion(c, ss, k, { sku: s.sku, fromBranchId: s.fromBranchId, toBranchId: s.toBranchId, qty: s.qty }));
+  });
+
   it("counts only the days a branch had stock, so a branch that sold out is refilled for its real demand", async () => {
     const dayStart = new Date(new Date().toISOString().slice(0, 10)).getTime();
     const at = (d: number) => ({ now: new Date(dayStart + d * DAY + 3_600_000) });

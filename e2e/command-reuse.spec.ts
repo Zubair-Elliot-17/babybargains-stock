@@ -53,7 +53,7 @@ test("quarantining again after a reused request ID sends a new one", async ({ pa
   await confirm.click();
   await expect(dialog.getByRole("alert")).toHaveText("That request was already sent. Quarantine again to retry.");
   await confirm.click();
-  await expect(dialog.getByRole("alert")).toHaveText("Couldn't save. Retry");
+  await expect(dialog.getByRole("alert")).toContainText("may have been saved"); // a 500: outcome unknown
   expect(ids).toHaveLength(2);
   expect(ids[1]).not.toBe(ids[0]);
 });

@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { handBatchCode } from "@/domain/batchCode";
 import type { OrderRow, OrderSuggestion } from "@/domain/ledger/orders";
 import { DELIVERY_NOTE_ADAPTERS, readDeliveryNote } from "@/domain/suppliers/deliveryNotes";
 
-import { postCommand } from "@/lib/postCommand";
+import { postCommand, reachable } from "@/lib/postCommand";
 import styles from "./manage.module.css";
 
 type Line = { sku: string; name: string; qty: number; include: boolean; note?: string };
@@ -31,7 +32,7 @@ export function NewOrder(props: { branchId: string; supplierId: string; suggesti
     const r = await postCommand<{ _id: string }>("/api/orders", { branchId: props.branchId, supplierId: props.supplierId, lines: chosen.map((l) => ({ sku: l.sku, qty: l.qty })) }, id);
     setBusy(false);
     setLocked("error" in r && !!r.unknown);
-    if ("error" in r && r.unknown) router.refresh(); // it may have saved: drop cached pages
+    if ("error" in r && r.unknown) void reachable().then((ok) => ok && router.refresh()); // it may have saved: drop cached pages
     if ("error" in r) return setError(r.error);
     router.push(`/orders?created=${encodeURIComponent(r.result._id)}`);
     router.refresh();
@@ -93,9 +94,8 @@ export function OrderActions({ order }: { order: OrderRow }) {
   const [locked, setLocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const today = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   const outstanding = order.lines.filter((l) => l.received < l.ordered);
-  const defaultCode = (sku: string) => (order.batchTracked.includes(sku) ? "" : `D-${today}`);
+  const defaultCode = (sku: string) => (order.batchTracked.includes(sku) ? "" : handBatchCode(order._id, new Date()));
   const byHand = () => outstanding.map((l) => ({ sku: l.sku, qty: l.ordered - l.received, batchCode: defaultCode(l.sku) }));
   const [lines, setLines] = useState(byHand);
   const [note, setNote] = useState<{ noteId: string; text: string } | null>(null);

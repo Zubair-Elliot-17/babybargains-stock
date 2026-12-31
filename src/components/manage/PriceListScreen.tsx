@@ -9,7 +9,7 @@ import { count } from "@/lib/plural";
 import { postCommand } from "@/lib/postCommand";
 import styles from "./manage.module.css";
 
-type P = { sku: string; name: string; price: number };
+type P = { sku: string; name: string; price: number; seedPrice?: number };
 type Adding = Record<string, { category: ProductCategory; batchTracked: boolean }>;
 
 // The details a price list doesn't carry, per category (schemas.ts Product attributes).

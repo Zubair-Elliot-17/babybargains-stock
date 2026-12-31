@@ -22,10 +22,25 @@ describe("postCommand", () => {
     expect(await postCommand("/x", {}, id)).toEqual({ error: "short", code: "INSUFFICIENT_STOCK", details: [{ sku: "S" }] });
     expect(id.current).not.toBe("a");
     const second = id.current;
+    vi.stubGlobal("fetch", reply(429, { error: { code: "RATE_LIMITED", message: "slow" } }));
+    await postCommand("/x", {}, id);
+    expect(id.current).toBe(second); // limited: the same request can be resent and replayed
     vi.stubGlobal("fetch", reply(200, { result: { total: 5 } }));
     expect(await postCommand("/x", {}, id)).toEqual({ result: { total: 5 } });
     expect(id.current).not.toBe(second);
   });
+});
+
+it("stays unknown when a resend is rate limited, so the form stays locked", async () => {
+  const id = { current: "cmd-1" };
+  const limited = reply(429, { error: { code: "RATE_LIMITED", message: "slow" } });
+  vi.stubGlobal("fetch", limited);
+  expect((await postCommand("/x", {}, id)) as { unknown?: boolean }).not.toHaveProperty("unknown"); // first send: definite
+  vi.stubGlobal("fetch", async () => { throw new TypeError("offline"); });
+  await postCommand("/x", {}, id);
+  vi.stubGlobal("fetch", limited);
+  expect(await postCommand("/x", {}, id)).toMatchObject({ unknown: true });
+  expect(id.current).toBe("cmd-1");
 });
 
 it("keeps the id when a 200 can't be read, so a resend replays instead of running twice", async () => {

@@ -1,6 +1,6 @@
-import type { Db } from "mongodb";
+import type { ClientSession, Db } from "mongodb";
 import { IN_TRANSIT } from "./transfers";
-import { cols } from "../collections";
+import { cols, type Cols } from "../collections";
 import type { Product } from "../schemas";
 import { DAY } from "./fold";
 import { moneyWhole } from "../../lib/format";
@@ -20,6 +20,17 @@ export const PERIODS = {
   "12m": { days: 364, bucket: 7, phrase: "12 months" }, // 52 whole weeks, charted by week
 } as const;
 export type Period = keyof typeof PERIODS;
+
+// The demo's sales can trail a day or two until the nightly reset, so sales windows end after the last day with
+// non-visitor sales, if recent. Returns that exclusive end: today's midnight unless the data trails.
+export async function salesWindowEnd(c: Cols, now: Date, session?: ClientSession): Promise<number> {
+  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const latest = await c.salesDays.findOne(
+    { day: { $lt: new Date(midnight + DAY) }, lines: { $elemMatch: { origin: { $ne: "visitor" } } } },
+    { sort: { day: -1 }, projection: { day: 1 }, session },
+  );
+  return latest && latest.day.getTime() < midnight && midnight - latest.day.getTime() <= MAX_LAG_DAYS * DAY ? latest.day.getTime() + DAY : midnight;
+}
 
 interface Row {
   branchId: string;
@@ -120,10 +131,7 @@ export async function analytics(db: Db, opts: { branchId?: string; category?: Pr
   const period = opts.period ?? "28d";
   const { days, bucket } = PERIODS[period];
   const byBranch = opts.branchId ? { branchId: opts.branchId } : {};
-  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  // The demo's sales can trail a day until the nightly reset: end at the last day with non-visitor sales, if recent.
-  const latest = await c.salesDays.findOne({ day: { $lt: new Date(midnight) }, lines: { $elemMatch: { origin: { $ne: "visitor" } } } }, { sort: { day: -1 }, projection: { day: 1 } });
-  const today = latest && midnight - latest.day.getTime() <= MAX_LAG_DAYS * DAY ? latest.day.getTime() + DAY : midnight; // end of the window, exclusive
+  const today = await salesWindowEnd(c, now); // end of the window, exclusive
   const start = today - days * DAY;
   const prevStart = start - days * DAY;
   const categorySkus = opts.category ? await c.products.distinct("_id", { category: opts.category }) : null;
