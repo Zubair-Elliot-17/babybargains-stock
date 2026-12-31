@@ -33,6 +33,7 @@ export default async function ManagerLayout({ children }: { children: React.Reac
   const [awaiting, reset] = await Promise.all([awaitingReviewCount(db).catch(() => 0), resetStatus()]);
   return (
     <div className={styles.shell}>
+      <a className="skip-link" href="#main">Skip to content</a>
       <div className={styles.demobar} role="note">Demo data resets nightly 03:00 UTC{reset}</div>
       <nav className={styles.mast} aria-label="Main">
         <Wordmark />
@@ -42,7 +43,7 @@ export default async function ManagerLayout({ children }: { children: React.Reac
           <button className="btn" type="submit">Sign out</button>
         </form>
       </nav>
-      <main className={styles.content}>{children}</main>
+      <main id="main" tabIndex={-1} className={styles.content}>{children}</main>
     </div>
   );
 }
