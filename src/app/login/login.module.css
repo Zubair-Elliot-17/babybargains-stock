@@ -20,8 +20,7 @@
   outline-color: #fff;
 }
 
-.label,
-.batch {
+.label {
   width: 100%;
   max-width: 560px;
 }
@@ -68,44 +67,6 @@
   background: #a9bdf7;
 }
 
-.batch {
-  padding: var(--space-4);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-  color: var(--color-ink);
-}
-
-.batchHead {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
-  margin: 0 0 var(--space-3);
-  font-weight: 700;
-}
-
-.batchNote {
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  font-size: var(--text-table);
-}
-
-.branches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.branches li {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--tint-accent);
-  font-size: var(--text-meta);
-}
-
 .footnote {
   margin: 0;
   font-size: var(--text-table);
@@ -133,12 +94,6 @@
 .lede {
   margin: var(--space-8) 0 var(--space-3);
   font-size: var(--text-body);
-  color: var(--color-ink-muted);
-}
-
-.session {
-  margin: 0;
-  font-size: var(--text-table);
   color: var(--color-ink-muted);
 }
 
@@ -281,7 +236,6 @@
 .clerkForm .btn {
   justify-content: center;
 }
-
 
 @media (max-width: 899px) {
   .page {

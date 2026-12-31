@@ -60,8 +60,7 @@ The same language in a phone frame (440px, 28px radius on desktop) with a dark n
 button is cobalt, 56px tall. The current bottom tab is tinted blue with a top bar.
 
 ## Login
-Left, dark navy: the claim, three points with orange, blue and amber icons, and a white card listing the
-real branch names to check for batch B-4471. Right, on the canvas: the two roles, Manager filled cobalt
+Left, dark navy: the claim and three points with orange, blue and amber icons. Right, on the canvas: the two roles, Manager filled cobalt
 (the main path) and Clerk white.
 
 ## Motion

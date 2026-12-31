@@ -117,10 +117,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </form>
       </header>
 
-      <div className={charts.summary}>
-        <IconChip name="note" />
-        <p>{summary(a)}</p>
-      </div>
+      <p className={charts.summary}>{summary(a)}</p>
 
       <div className={`${charts.lead} ${styles.section}`}>
         <section aria-labelledby="overview">
