@@ -11,7 +11,8 @@ import { count } from "../../lib/plural";
 
 export const DEAD_DAYS = 90;
 export const OVERDUE_DAYS = 7;
-// Analytics date ranges; windows are whole UTC days ending yesterday, so today's unfinished day can't drag a comparison down.
+const MAX_LAG_DAYS = 3; // older than this and the empty days are real
+// Analytics date ranges; windows are whole UTC days ending before today, so today's unfinished day can't drag a comparison down.
 export const PERIODS = {
   "7d": { days: 7, bucket: 1, phrase: "7 days" },
   "28d": { days: 28, bucket: 1, phrase: "28 days" },
@@ -89,6 +90,7 @@ interface Sold {
 
 export interface Analytics {
   period: Period;
+  end: string; // the last day in the window
   points: (Sold & { date: string; previous: (Sold & { date: string }) | null })[]; // one per day (12m: per week), oldest first
   totals: Sold;
   previous: Sold | null; // null when the records don't reach back far enough to compare
@@ -118,7 +120,10 @@ export async function analytics(db: Db, opts: { branchId?: string; category?: Pr
   const period = opts.period ?? "28d";
   const { days, bucket } = PERIODS[period];
   const byBranch = opts.branchId ? { branchId: opts.branchId } : {};
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  // The demo's sales can trail a day until the nightly reset: end at the last day with non-visitor sales, if recent.
+  const latest = await c.salesDays.findOne({ day: { $lt: new Date(midnight) }, lines: { $elemMatch: { origin: { $ne: "visitor" } } } }, { sort: { day: -1 }, projection: { day: 1 } });
+  const today = latest && midnight - latest.day.getTime() <= MAX_LAG_DAYS * DAY ? latest.day.getTime() + DAY : midnight; // end of the window, exclusive
   const start = today - days * DAY;
   const prevStart = start - days * DAY;
   const categorySkus = opts.category ? await c.products.distinct("_id", { category: opts.category }) : null;
@@ -204,6 +209,7 @@ export async function analytics(db: Db, opts: { branchId?: string; category?: Pr
   const ordered = closed.reduce((n, o) => n + o.lines.reduce((m, l) => m + l.ordered, 0), 0);
   return {
     period,
+    end: new Date(today - DAY).toISOString().slice(0, 10),
     points,
     totals: total(points),
     previous: compared ? total(points.map((p) => p.previous!)) : null,

@@ -91,7 +91,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     <>
       <header className="page-head">
         <h1>Analytics · {scope}</h1>
-        <p>The last {phrase}, up to yesterday (UTC).</p>
+        <p>The last {phrase}, up to {day(a.end)} (UTC).</p>
         <nav className={charts.ranges} aria-label="Date range">
           {Object.entries(PERIODS).map(([id, p]) => (
             <Link key={id} className="btn" href={rangeHref(id)} aria-current={id === period ? "true" : undefined}>Last {p.phrase}</Link>

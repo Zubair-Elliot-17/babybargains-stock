@@ -83,7 +83,7 @@ describe("analytics: needs attention", () => {
   });
 });
 
-// Fixed-clock sales figures. Windows are whole UTC days ending yesterday.
+// Fixed-clock sales figures. Windows are whole UTC days, ending yesterday unless the demo data trails.
 describe("analytics: sales", () => {
   const NOW = new Date("2026-06-17T12:00:00Z");
   const ago = (days: number) => new Date(NOW.getTime() - days * DAY);
@@ -117,6 +117,14 @@ describe("analytics: sales", () => {
     expect(a.points[6]).toMatchObject({ date: "2026-06-16", units: 2, previous: { units: 4 } });
     expect(summary(a)).toBe("Sales are down 50% on the previous 7 days: £25 from 5 items. Test Toy brought in the most.");
     expect((await at()).points).toHaveLength(28); // the default
+  });
+
+  it("ends at the last recorded day when yesterday has no sales yet, but not after a long quiet spell", async () => {
+    await sell("BR-A", TOY, 2, 2);
+    await t.db.collection("salesDays").updateMany({}, { $set: { "lines.$[].origin": "seed" } });
+    await sell("BR-A", TOY, 1, 1); // a visitor's sale doesn't count as a recorded day
+    expect(await at({ period: "7d" })).toMatchObject({ end: "2026-06-15", totals: { units: 2 } });
+    expect(await analytics(t.db, { period: "7d", now: new Date(NOW.getTime() + 5 * DAY) })).toMatchObject({ end: "2026-06-21" });
   });
 
   it("charts 12 months by week, and doesn't compare without an earlier year of records", async () => {
@@ -159,7 +167,7 @@ describe("analytics: sales", () => {
     expect(summary(await at({ period: "7d" }))).toBe("There were no sales in the last 7 days.");
   });
 
-  it("reads salesDays twice and stockMovements once", async () => {
+  it("reads salesDays three times (latest day, totals, history) and stockMovements once", async () => {
     await sell("BR-A", TOY, 1, 1);
     // Counted at the driver: the server profiler can drop entries under load.
     const seen: string[] = [];
@@ -173,7 +181,7 @@ describe("analytics: sales", () => {
       t.client.off("commandStarted", record);
     }
     const ops = (coll: string) => seen.filter((c) => c === coll).length;
-    expect(ops("salesDays")).toBe(2);
+    expect(ops("salesDays")).toBe(3);
     expect(ops("stockMovements")).toBe(1);
   });
 });
