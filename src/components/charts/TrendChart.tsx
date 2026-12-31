@@ -3,11 +3,11 @@ import { SrTable } from "./SrTable";
 
 // Up to five series on one 0-100 index. Each has its own dash pattern, so hue is never the only signal (DESIGN.md "Charts").
 export const SERIES = [
-  { color: "var(--color-ink)", dash: undefined },
-  { color: "var(--color-recall)", dash: "7 4" },
-  { color: "var(--color-chart-2)", dash: "14 5" },
-  { color: "var(--color-ink)", dash: "2 4" },
-  { color: "var(--color-recall)", dash: "10 3 2 3" },
+  { color: "var(--color-chart-1)", dash: undefined },
+  { color: "var(--color-chart-2)", dash: "7 4" },
+  { color: "var(--color-chart-3)", dash: "14 5" },
+  { color: "var(--color-chart-4)", dash: "2 4" },
+  { color: "var(--color-ink)", dash: "10 3 2 3" },
 ] as const;
 
 export function SeriesKey({ i }: { i: number }) {

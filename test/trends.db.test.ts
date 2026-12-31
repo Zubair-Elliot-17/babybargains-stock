@@ -62,4 +62,15 @@ describe("trends", () => {
     expect(none.terms[0]).toMatchObject({ units: 0, avg: 0 });
     expect(none.top).toEqual([]);
   });
+
+  it("splits a weekly bucket that straddles the halfway day", async () => {
+    await cols(t.db).salesDays.deleteMany({});
+    // 90d = 91 days, half = 45: 46 and 45 days ago are either side of it but in the same week (bucket 6).
+    await cols(t.db).salesDays.insertMany([sale("BR-A", 46, [{ sku: TOY, qty: 5 }]), sale("BR-A", 45, [{ sku: TOY, qty: 10 }])]);
+    const r = await trends(t.db, { terms: [{ kind: "sku", id: TOY }], range: "90d", now: NOW });
+    expect(r.terms[0].units).toBe(15);
+    expect(r.terms[0].values[6]).toBe(100);
+    expect(r.rising.map((p) => [p.sku, p.units])).toEqual([[TOY, 10]]);
+    expect(r.rising[0].growth).toBeCloseTo((10 / 46) / (5 / 45) - 1);
+  });
 });

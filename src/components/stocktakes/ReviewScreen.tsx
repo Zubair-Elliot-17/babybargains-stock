@@ -78,6 +78,7 @@ export function ReviewScreen(props: {
       setResult(body.result);
       router.refresh();
     } catch {
+      router.refresh(); // it may have saved: drop cached pages
       setError("Couldn't reach the server. Retry");
     } finally {
       setBusy(false);

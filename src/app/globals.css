@@ -1,24 +1,33 @@
-/* Design tokens: see DESIGN.md ("Ledger"). */
+/* Design tokens: see DESIGN.md. */
 :root {
-  /* Warm paper neutrals, hairline cells, one lime that only ever means "needs action" or "you are here". */
-  --color-ink: #171512;
-  --color-ink-muted: #625e56;
+  /* Cool grey canvas, white cards, deep teal brand; coral highlights, amber needs action, red is recall only. */
+  --color-ink: #16202a;
+  --color-ink-muted: #52606d;
   --color-surface: #ffffff;
-  --color-surface-quiet: #f6f5f1; /* sidebar, table header strip, hover, empty bar tracks */
-  --color-accent: #171512; /* links, primary buttons, focus and chart marks are ink */
+  --color-surface-quiet: #f4f6f8; /* table header strip, hover, empty bar tracks */
+  --color-canvas: #f4f6f8; /* page ground behind cards */
+  --color-accent: #0f6b66;
+  --color-accent-hover: #0b5550;
   --color-accent-ink: #ffffff;
-  --color-ticket: #e4f222; /* fill only, always behind ink text; never text or a bare mark */
+  --color-side: #0c3b39; /* sidebar and login hero */
+  --color-side-ink: #c4dcda;
+  --color-coral: #d4583a; /* marks and large highlights; not small text */
+  --color-amber: #f2a81d; /* "needs action" fill, ink text on it */
+  --color-ticket: #ffe2a6; /* amber wash behind ink text; never text or a bare mark */
   --color-recall: #c0261d;
   --color-warning: #8a5a00;
-  --color-hairline: #e7e4dc;
-  --color-control-border: #8a867d;
-  --color-chart-2: #8a867d;
-  --color-canvas: #f6f5f1;
-  --tint-accent: #f6fbc9; /* selected rows, the current branch */
-  --tint-warning: #f6fbc9;
+  --color-hairline: #e1e7ec;
+  --color-control-border: #7c8a96;
+  --color-chart-1: #0f6b66; /* teal */
+  --color-chart-2: #d4583a; /* coral */
+  --color-chart-3: #b4740e; /* amber */
+  --color-chart-4: #64748b; /* slate */
+  --tint-accent: #e2f1ef; /* selected rows, the current branch */
+  --tint-coral: #fdeae4;
+  --tint-warning: #fff2d4;
   --tint-recall: #fcebe9;
 
-  --font-ui: var(--font-geist), "Helvetica Neue", Arial, sans-serif;
+  --font-ui: var(--font-figtree), "Helvetica Neue", Arial, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --space-1: 4px;
@@ -29,17 +38,18 @@
   --space-8: 32px;
   --space-12: 48px;
 
-  --text-label: 11px;
+  --text-label: 12px;
   --text-meta: 13px;
   --text-table: 14px;
   --text-body: 15px;
   --text-section: 17px;
-  --text-title: 30px;
-  --text-strip: 40px;
+  --text-title: 28px;
+  --text-strip: 36px;
 
   --radius: 8px;
-  --radius-panel: 12px;
-  --shadow-dialog: 0 1px 2px rgba(23, 21, 18, 0.06), 0 16px 40px rgba(23, 21, 18, 0.14);
+  --radius-panel: 14px;
+  --shadow-panel: 0 1px 2px rgba(22, 32, 42, 0.05), 0 4px 12px rgba(22, 32, 42, 0.04);
+  --shadow-dialog: 0 1px 2px rgba(22, 32, 42, 0.06), 0 16px 40px rgba(22, 32, 42, 0.14);
   --motion: 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -104,9 +114,9 @@ h3 {
 
 h1 {
   font-size: var(--text-title);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 h2 {
@@ -119,19 +129,9 @@ h2 {
 
 @media (max-width: 767px) {
   :root {
-    --text-title: 26px;
+    --text-title: 24px;
     --text-strip: 30px;
   }
-}
-
-/* Small mono caps: column heads, figure labels, section eyebrows. */
-.label-caps {
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
 }
 
 .mono {
@@ -190,10 +190,10 @@ select {
   border: 1px solid var(--color-control-border);
   background: var(--color-surface);
   cursor: pointer;
-  font-weight: 500;
+  font-weight: 600;
   font-size: var(--text-table);
   white-space: nowrap;
-  box-shadow: 0 1px 0 rgba(23, 21, 18, 0.04);
+  box-shadow: 0 1px 0 rgba(22, 32, 42, 0.04);
 }
 
 .btn:disabled {
@@ -202,8 +202,8 @@ select {
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--color-surface-quiet);
-  border-color: var(--color-ink);
+  background: var(--tint-accent);
+  border-color: var(--color-accent);
 }
 
 .btn-primary,
@@ -215,7 +215,7 @@ a.btn-primary { /* beats a:visited, which would paint the label the button's own
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #38342d;
+  background: var(--color-accent-hover);
 }
 
 .btn-recall,
@@ -265,22 +265,17 @@ th {
   font-size: var(--text-meta);
 }
 
-/* Column heads: mono caps on a quiet strip with rounded ends. */
+/* Column heads: a quiet strip with rounded ends. */
 thead th {
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-meta);
+  font-weight: 600;
   background: var(--color-surface-quiet);
   border-bottom: 0;
   padding-block: 10px;
 }
 
-/* Phones: caps headers and cells tighten, so tables stay inside the panel. */
+/* Phones: cells tighten, so tables stay inside the panel. */
 @media (max-width: 767px) {
-  thead th {
-    letter-spacing: 0.02em;
-  }
   th,
   td {
     padding-inline: var(--space-2);
@@ -302,7 +297,7 @@ tbody th {
 
 @media (hover: hover) {
   tbody tr:hover > * {
-    background: color-mix(in srgb, var(--color-surface-quiet) 60%, transparent);
+    background: color-mix(in srgb, var(--tint-accent) 50%, transparent);
   }
 }
 
@@ -328,10 +323,10 @@ th.num {
 /* Status tag: a soft rounded rectangle. Neutral states are quiet; only exceptions get a fill. */
 .pill {
   display: inline-block;
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
   color: var(--color-ink-muted);
@@ -347,9 +342,9 @@ th.num {
 }
 
 .pill-active {
-  color: var(--color-ink);
-  background: var(--color-surface);
-  border-color: var(--color-control-border);
+  color: var(--color-accent);
+  background: var(--tint-accent);
+  border-color: transparent;
 }
 
 .pill-warning {
@@ -358,13 +353,15 @@ th.num {
   border-color: transparent;
 }
 
-/* A cell: hairline edge, soft corners, content on white. */
+/* A card: white on the grey canvas, hairline edge, soft shadow. */
 .panel {
   --pad: var(--space-4);
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-panel);
   padding: var(--pad);
   min-width: 0;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
 }
 
 .panel > :first-child {
@@ -377,7 +374,7 @@ th.num {
 
 .panel h2,
 .panel h3 {
-  font-size: var(--text-body);
+  font-size: var(--text-section);
   font-weight: 600;
   letter-spacing: -0.01em;
   margin: 0 0 var(--space-3);
@@ -418,9 +415,11 @@ p.panel {
   align-items: end;
   gap: var(--space-3);
   margin: var(--space-4) 0 0;
-  padding: var(--space-3);
-  background: var(--color-surface-quiet);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
   border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
 }
 
 .page-head .toolbar label {
@@ -431,18 +430,20 @@ p.panel {
   font-size: var(--text-table);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius);
-  background: var(--color-surface-quiet);
+  background: var(--color-surface);
   border: 1px solid var(--color-hairline);
+  border-left: 4px solid var(--color-accent);
 }
 
 .banner-error {
   background: var(--tint-recall);
   border-color: var(--color-recall);
+  border-left-color: var(--color-recall);
   color: var(--color-recall);
 }
 
 .skeleton {
-  background: linear-gradient(90deg, var(--color-surface-quiet), var(--color-hairline), var(--color-surface-quiet));
+  background: linear-gradient(90deg, var(--color-hairline), var(--color-surface), var(--color-hairline));
   background-size: 200% 100%;
   border-radius: var(--radius);
   min-height: 1em;

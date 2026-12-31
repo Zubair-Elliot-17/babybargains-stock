@@ -1,24 +1,22 @@
-/* Manager shell: a quiet text sidebar on desktop, a top bar with a sideways-scrolling nav below 1024px. */
+/* Manager shell: a deep teal sidebar on desktop, a top bar with a sideways-scrolling nav below 1024px. */
 .shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: 244px minmax(0, 1fr);
   grid-template-rows: auto 1fr;
-  background: var(--color-surface);
+  background: var(--color-canvas);
 }
 
 .demobar {
   grid-column: 2;
-  min-height: 36px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   padding: 0 var(--space-8);
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: var(--text-meta);
   color: var(--color-ink-muted);
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-hairline);
 }
 
@@ -33,13 +31,17 @@
   flex-direction: column;
   gap: var(--space-6);
   padding: var(--space-6) var(--space-3) var(--space-4);
-  background: var(--color-canvas);
-  border-right: 1px solid var(--color-hairline);
+  background: var(--color-side);
+  color: #fff;
+}
+
+.mast :focus-visible {
+  outline-color: #fff;
 }
 
 .mast > :first-child {
   flex: none;
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-2);
 }
 
 .nav {
@@ -48,55 +50,75 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .link {
-  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  color: var(--color-ink-muted);
-  font-size: var(--text-table);
+  border-radius: 10px;
+  color: var(--color-side-ink);
+  font-size: var(--text-body);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .link:visited {
-  color: var(--color-ink-muted);
+  color: var(--color-side-ink);
 }
 
 .link:hover {
-  color: var(--color-ink);
-  background: color-mix(in srgb, var(--color-ink) 5%, transparent);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.09);
 }
 
-/* Current page: a white block with a lime marker; aria-current names it, so never colour alone. */
+/* Current page: a white block with teal text; aria-current names it. */
 .link[aria-current="page"],
 .link[aria-current="page"]:visited {
-  color: var(--color-ink);
-  font-weight: 600;
-  background: var(--color-surface);
-  border-color: var(--color-hairline);
-  box-shadow: 0 1px 0 rgba(23, 21, 18, 0.04);
+  color: var(--color-accent);
+  font-weight: 700;
+  background: #fff;
+}
+
+/* Icons are CSS masks keyed by route, so they follow the link's colour and add nothing to its name. */
+.link[href]::before {
+  content: "";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
 }
 
 .link[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  top: 10px;
-  bottom: 10px;
-  width: 4px;
-  border-radius: 2px;
-  background: var(--color-ticket);
-  box-shadow: inset 0 0 0 1px var(--color-ink);
+  background: var(--color-coral);
+}
+
+.link[href="/recall"] {
+  --icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%203%202.5%2020h19zM12%2010v4M12%2017v.01'/%3E%3C/svg%3E");
+}
+.link[href="/stock"] {
+  --icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%203l8%204.5v9L12%2021l-8-4.5v-9zM4%207.5l8%204.5%208-4.5M12%2012v9'/%3E%3C/svg%3E");
+}
+.link[href="/stocktakes"] {
+  --icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M9%204H5v17h14V4h-4M9%203h6v3H9zM9%2013l2%202%204-4'/%3E%3C/svg%3E");
+}
+.link[href="/transfers"] {
+  --icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M4%208h15M15%204l4%204-4%204M20%2016H5M9%2012l-4%204%204%204'/%3E%3C/svg%3E");
+}
+.link[href="/orders"] {
+  --icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M2%206h12v10H2zM14%2010h4l4%203v3h-8M6%2020v.01M18%2020v.01'/%3E%3C/svg%3E");
+}
+.link[href="/analytics"] {
+  --icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M5%2020v-7M12%2020V4M19%2020v-10'/%3E%3C/svg%3E");
+}
+.link[href="/trends"] {
+  --icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%2017l6-6%204%204%208-8M15%207h6v6'/%3E%3C/svg%3E");
 }
 
 .soon {
@@ -112,14 +134,26 @@
   margin-top: auto;
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-3) 0;
-  border-top: 1px solid var(--color-hairline);
+  padding: var(--space-4) var(--space-2) 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .who {
   font-size: var(--text-meta);
-  color: var(--color-ink-muted);
+  color: var(--color-side-ink);
   white-space: nowrap;
+}
+
+.signout :global(.btn) {
+  justify-content: center;
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #fff;
+}
+
+.signout :global(.btn:hover) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: #fff;
 }
 
 .content {
@@ -131,11 +165,12 @@
 
 .badge {
   display: inline-block;
+  margin-left: auto;
   min-width: 20px;
   padding: 0 6px;
   border-radius: 10px;
-  background: var(--color-ink);
-  color: #fff;
+  background: var(--color-amber);
+  color: var(--color-ink);
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
@@ -159,8 +194,6 @@
     align-items: center;
     gap: 0 var(--space-4);
     padding: var(--space-2) var(--space-6) 0;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-hairline);
   }
   .mast > :first-child {
     padding-inline: 0;
@@ -182,14 +215,6 @@
     margin: var(--space-1) calc(-1 * var(--space-6)) 0;
     padding: var(--space-1) var(--space-6) var(--space-2); /* top room so the focus ring isn't clipped */
   }
-  .link[aria-current="page"]::before {
-    left: 10px;
-    right: 10px;
-    top: auto;
-    bottom: -1px;
-    width: auto;
-    height: 4px;
-  }
 }
 
 @media (max-width: 767px) {
@@ -209,5 +234,24 @@
 @media (prefers-reduced-motion: no-preference) {
   .link {
     transition: background-color var(--motion), color var(--motion), border-color var(--motion);
+  }
+}
+
+.pending {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pending {
+    animation: pending 0.9s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pending {
+  to {
+    opacity: 0.2;
   }
 }

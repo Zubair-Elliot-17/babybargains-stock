@@ -9,6 +9,7 @@ import { TransfersScreen } from "@/components/transfers/TransfersScreen";
 import styles from "@/components/transfers/transfers.module.css";
 
 export const metadata = { title: "Transfers · BabyBargains Stock" };
+export const unstable_dynamicStaleTime = 0; // suggestions must never come from the client cache
 
 export default async function TransfersPage({ searchParams }: { searchParams: Promise<{ to?: string }> }) {
   await requireManagerPage();

@@ -29,7 +29,7 @@ test("a clerk replaying a manager page's navigation payload gets none of its dat
   captured.push([await navigate(page, nav("Recall"), /^\/recall$/), "B-3920"]);
   captured.push([await navigate(page, nav(/^Stock$/), /^\/stock$/), "PRAM-ROAMCITYPRAM-GRAPHITE"]);
   captured.push([await navigate(page, nav("Orders"), /^\/orders$/), "SUP-ROAM"]);
-  captured.push([await navigate(page, nav("Analytics"), /^\/analytics$/), "Below reorder point"]);
+  captured.push([await navigate(page, nav("Analytics"), /^\/analytics$/), "Running low"]);
 
   const clerk = await playwright.request.newContext({ baseURL });
   const branchId = "BR-LEE";

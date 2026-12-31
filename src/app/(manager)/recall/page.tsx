@@ -6,6 +6,7 @@ import { RecallScreen, type RecallData } from "@/components/recall/RecallScreen"
 import styles from "@/components/recall/recall.module.css";
 
 export const metadata = { title: "Recall · BabyBargains Stock" };
+export const unstable_dynamicStaleTime = 0; // recall status must never come from the client cache
 
 async function load(batch: string) {
   const db = await getDb();

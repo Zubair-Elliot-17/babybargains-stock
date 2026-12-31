@@ -1,86 +1,119 @@
-/* The claim on a quiet block on the left, two role cards on the right. */
+/* A deep teal pitch on the left, two role cards on the grey canvas on the right. */
 .page {
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-  background: var(--color-surface);
+  background: var(--color-canvas);
 }
 
 .hero {
   display: grid;
   align-content: center;
   justify-items: start;
-  gap: var(--space-4);
+  gap: var(--space-6);
   padding: var(--space-12);
-  background: var(--color-surface-quiet);
-  border-right: 1px solid var(--color-hairline);
+  background: var(--color-side);
+  color: #fff;
 }
 
-.label {
+.hero :focus-visible {
+  outline-color: #fff;
+}
+
+.label,
+.batch {
   width: 100%;
   max-width: 560px;
 }
 
-.labelHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-
-.labelHead :global(.mono) {
-  padding: 2px 6px;
-  border-radius: 4px;
-  color: var(--color-ink);
-  background: var(--color-ticket);
-}
-
 .claim {
-  margin: var(--space-4) 0 var(--space-8);
-  max-width: 11ch;
-  font-size: 64px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  margin: 0 0 var(--space-6);
+  max-width: 14ch;
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
 }
 
 .points {
+  display: grid;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
-  counter-reset: point;
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
+  color: var(--color-side-ink);
 }
 
 .points li {
-  counter-increment: point;
-  display: grid;
-  grid-template-columns: 40px 1fr;
-  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
-.points li + li {
-  border-top: 1px solid var(--color-hairline);
+.points svg {
+  flex: none;
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 10px;
+  color: var(--color-ink);
+  background: var(--color-amber);
 }
 
-.points li::before {
-  content: counter(point, decimal-leading-zero);
-  font-family: var(--font-mono);
-  font-size: 12px;
+.points li:first-child svg {
+  color: #fff;
+  background: var(--color-coral);
+}
+
+.points li:nth-child(2) svg {
+  background: #9fd8d1;
+}
+
+.batch {
+  padding: var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.batchHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-3);
+  font-weight: 700;
+}
+
+.batchNote {
+  font-weight: 500;
   color: var(--color-ink-muted);
-  padding-top: 4px;
+  font-size: var(--text-table);
+}
+
+.branches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.branches li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--tint-accent);
+  font-size: var(--text-meta);
 }
 
 .footnote {
   margin: 0;
-  font-size: 14px;
-  color: var(--color-ink-muted);
+  font-size: var(--text-table);
+  color: var(--color-side-ink);
+}
+
+.footnote a {
+  color: #fff;
 }
 
 .panel {
@@ -93,8 +126,8 @@
 
 .panel h2 {
   margin: var(--space-6) 0 var(--space-4);
-  font-size: 30px;
-  letter-spacing: -0.03em;
+  font-size: var(--text-title);
+  letter-spacing: -0.02em;
 }
 
 .lede {
@@ -103,24 +136,10 @@
   color: var(--color-ink-muted);
 }
 
-/* Mirrors the batch chip on the hero label so both halves carry the same weight. */
 .session {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-table);
   color: var(--color-ink-muted);
-}
-
-.session :global(.mono) {
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink);
-  background: var(--color-ticket);
 }
 
 .pointsNarrow {
@@ -129,8 +148,9 @@
 
 .pointsNarrow summary {
   cursor: pointer;
-  font-size: 14px;
-  margin-bottom: var(--space-3);
+  min-height: 44px;
+  align-content: center;
+  font-size: var(--text-table);
 }
 
 .choices {
@@ -149,16 +169,27 @@
   border-radius: var(--radius-panel);
   background: var(--color-surface);
   color: var(--color-ink);
+  box-shadow: var(--shadow-panel);
 }
 
 .choice:hover,
 .open {
-  background: var(--color-surface-quiet);
-  border-color: var(--color-control-border);
+  border-color: var(--color-accent);
 }
 
-.open {
-  border-color: var(--color-ink);
+.primary,
+.primary:hover {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.primary:hover {
+  background: var(--color-accent-hover);
+}
+
+.primary .hint {
+  color: #d5ece9;
 }
 
 .choice:has(.roleBtn:focus-visible) {
@@ -208,7 +239,11 @@
 }
 
 .arrow {
-  font-weight: 400;
+  color: var(--color-coral);
+}
+
+.primary .arrow {
+  color: #fff;
 }
 
 .arrowOpen {
@@ -220,7 +255,7 @@
 }
 
 .hint {
-  font-size: 14px;
+  font-size: var(--text-table);
   color: var(--color-ink-muted);
 }
 
@@ -240,7 +275,7 @@
 .clerkForm .select {
   appearance: none;
   padding-right: 40px;
-  background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23171512' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 14px center;
+  background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%2316202a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 14px center;
 }
 
 .clerkForm .btn {
@@ -255,8 +290,6 @@
   .hero {
     order: 2;
     padding: var(--space-8) var(--space-4);
-    border-right: 0;
-    border-top: 1px solid var(--color-hairline);
   }
   .claim {
     font-size: 44px;
@@ -275,7 +308,7 @@
   }
   .panel h2 {
     margin-top: var(--space-4);
-    font-size: 24px;
+    font-size: var(--text-title);
   }
 }
 
