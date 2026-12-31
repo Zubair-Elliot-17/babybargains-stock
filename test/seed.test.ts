@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cols } from "@/domain/collections";
+import { analytics } from "@/domain/ledger/insights";
+import { cancelPurchaseOrder, receivePurchaseOrder } from "@/domain/ledger/orders";
+import { PurchaseOrder } from "@/domain/schemas";
 import { computeStocktakePlan, findRecall, listTransferSuggestions, projectionDiff } from "@/domain/ledger/read";
 import { approveStocktake, quarantineBatch, recordSale, runCommand } from "@/domain/ledger/write";
 import { foldMovements } from "@/domain/ledger/fold";
 import { resetDemo, writeSeed } from "@/seed/apply";
+import { seedOrders } from "@/seed/orders";
 import { FULL, HERO_BATCH, PREVIEW, RECALLED_BATCH, generateSeed } from "@/seed/generate";
 import { freshDb } from "./helpers";
 
@@ -95,6 +99,7 @@ describe("transfer scenario", () => {
     const db = t.client.db(`${t.db.databaseName}_x`);
     try {
       await writeSeed(db, generateSeed({ ...cfg, anchor }), anchor);
+      expect(await cols(db).purchaseOrders.countDocuments({ origin: "seed" })).toBe(9); // no order lacks a delivery to copy
       const view = await listTransferSuggestions(db, { now: anchor });
       expect(view.suggestions.length).toBeGreaterThanOrEqual(10);
       expect(new Set(view.suggestions.map((s) => s.toBranchId)).size).toBeGreaterThanOrEqual(2);
@@ -153,5 +158,97 @@ describe("nightly reset", () => {
 
     const again = await resetDemo(t.db, new Date(anchor.getTime() + 3 * DAY));
     expect(again.shiftedDays).toBe(0);
+  });
+});
+
+describe("seeded purchase orders", () => {
+  let t: Awaited<ReturnType<typeof freshDb>>;
+  beforeAll(async () => {
+    t = await freshDb();
+    await writeSeed(t.db, generateSeed({ ...PREVIEW, anchor }), anchor);
+  });
+  afterAll(() => t.close());
+
+  const all = () => cols(t.db).purchaseOrders.find().sort({ _id: 1 }).toArray();
+  const statuses = (orders: PurchaseOrder[]) => orders.map((o) => o.status).sort();
+  const EXPECTED = ["CANCELLED", "RECEIVED", "RECEIVED", "RECEIVED", "RECEIVED", "SENT", "SENT", "SENT", "SENT"];
+  const age = (o: PurchaseOrder, now: Date) => (now.getTime() - o.sentAt.getTime()) / DAY;
+
+  it("are written by the seed: received, cancelled, open and late, with ids no visitor order can take", async () => {
+    const orders = await all();
+    expect(statuses(orders)).toEqual(EXPECTED);
+    for (const o of orders) {
+      expect(() => PurchaseOrder.parse(o)).not.toThrow();
+      expect(o.origin).toBe("seed");
+      expect(o._id).toMatch(/^PO-(LEE|MAN|BRS)-\d{8}-s\d{11}$/); // a visitor's suffix is hex, so never has an "s"
+    }
+    const open = orders.filter((o) => o.status === "SENT");
+    expect(open.filter((o) => age(o, anchor) > 7)).toHaveLength(2);
+    expect(open.filter((o) => age(o, anchor) <= 7)).toHaveLength(2);
+    expect(open.every((o) => o.lines.every((l) => l.received === 0))).toBe(true);
+    // e2e orders Leeds' low stock, which an open Leeds order would count as already on the way.
+    expect(open.some((o) => o.branchId === "BR-LEE")).toBe(false);
+  });
+
+  it("only claim stock the ledger already received", async () => {
+    for (const o of (await all()).filter((x) => x.status === "RECEIVED")) {
+      for (const l of o.lines) {
+        expect(l.received).toBe(l.ordered);
+        const moved = await cols(t.db).movements.find({ type: "RECEIVED", origin: "seed", branchId: o.branchId, sku: l.sku, at: { $gte: new Date(o.receivedAt!.getTime() - 3_600_000), $lte: new Date(o.receivedAt!.getTime() + 3_600_000) } }).toArray();
+        expect(moved.map((m) => m.qty)).toEqual([l.ordered]);
+      }
+    }
+  });
+
+  it("give Analytics late orders, a delivery time and a fill rate", async () => {
+    const a = await analytics(t.db, { now: anchor });
+    expect(a.overdueOrders).toHaveLength(2);
+    expect(a.orders.avgLeadDays).toBeGreaterThanOrEqual(2);
+    expect(a.orders.avgLeadDays).toBeLessThanOrEqual(7);
+    expect(a.orders.fillRate).toBeGreaterThan(0.5);
+    expect(a.orders.fillRate).toBeLessThan(1);
+  });
+
+  it("come back as they were after a visitor receives or cancels one", async () => {
+    const c = cols(t.db);
+    await resetDemo(t.db, anchor);
+    const before = await all();
+    const stock = () => c.inventory.find({}, { projection: { _id: 0, updatedAt: 0 } }).sort({ branchId: 1, sku: 1, batchId: 1 }).toArray();
+    const stockBefore = await stock();
+    const [first, second] = before.filter((o) => o.status === "SENT");
+    const rk = { commandId: "visitor-r", actor: "v", origin: "visitor" as const, now: anchor };
+    await runCommand(t.client, t.db, "receive", rk, (cl, s) => receivePurchaseOrder(cl, s, rk, { orderId: first._id, lines: [{ sku: first.lines[0].sku, qty: 1, batchCode: "V-1" }] }));
+    const ck = { commandId: "visitor-c", actor: "v", origin: "visitor" as const, now: anchor };
+    await runCommand(t.client, t.db, "cancel", ck, (cl, s) => cancelPurchaseOrder(cl, s, ck, { orderId: second._id }));
+
+    const report = await resetDemo(t.db, anchor);
+    expect(report.invariants.violations).toEqual([]);
+    expect(await all()).toEqual(before);
+    expect(await stock()).toEqual(stockBefore);
+    expect(await projectionDiff(t.db)).toEqual([]);
+  });
+
+  it("are created by the reset on a database that has none, and stay dated relative to now", async () => {
+    await cols(t.db).purchaseOrders.deleteMany({}); // the live database: seeded before orders existed
+    const now = new Date(anchor.getTime() + 40 * DAY);
+    const report = await resetDemo(t.db, now);
+    expect(report.invariants.violations).toEqual([]);
+    const orders = await all();
+    expect(statuses(orders)).toEqual(EXPECTED);
+    expect(orders.filter((o) => o.status === "SENT" && age(o, now) > 7)).toHaveLength(2);
+    expect(Math.min(...orders.map((o) => age(o, now)))).toBeLessThan(4);
+    expect(orders.every((o) => age(o, now) > 0 && age(o, now) < 120)).toBe(true);
+    await resetDemo(t.db, now);
+    expect(await all()).toEqual(orders);
+  });
+
+  it("are skipped, not invented, when there is no delivery history", async () => {
+    const db = t.client.db(`${t.db.databaseName}_empty`);
+    try {
+      await seedOrders(db, anchor);
+      expect(await cols(db).purchaseOrders.countDocuments()).toBe(0);
+    } finally {
+      await db.dropDatabase();
+    }
   });
 });

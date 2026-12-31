@@ -10,11 +10,11 @@ import styles from "./transfers.module.css";
 
 const rowKey = (r: TransferRow) => `${r.sku}|${r.fromBranchId}|${r.toBranchId}`;
 
-// Weeks of cover is derived from VELOCITY_WEEKS of sales, so it is shown as an estimate (DESIGN.md).
+// Weeks of stock is derived from VELOCITY_WEEKS of sales, so it is shown as an estimate (DESIGN.md).
 function Cover({ at }: { at: BranchPosition }) {
   const weeks = at.coverWeeks;
   if (weeks === 0) return <span>out of stock</span>; // a fact, not an estimate
-  const text = weeks === null ? `no sales in ${VELOCITY_WEEKS} wks` : `${weeks < 10 ? weeks.toFixed(1) : Math.round(weeks)} wks cover`;
+  const text = weeks === null ? `no sales in ${VELOCITY_WEEKS} weeks` : `${weeks < 10 ? weeks.toFixed(1) : Math.round(weeks)} weeks of stock`;
   const days = at.daysInStock < VELOCITY_DAYS ? `, counting only the ${at.daysInStock} days it had stock` : "";
   return (
     <span className="estimated" title={`Estimated from sales over the last ${VELOCITY_WEEKS} full weeks of sales${days}`}>
@@ -168,7 +168,7 @@ export function TransfersScreen({ rows, categories, emptyText }: { rows: Transfe
                   <td data-label="To">
                     <div>
                       {r.toName}
-                      <span className={styles.sub}>{r.to.onHand} on hand · reorder at {r.to.reorderPoint}</span>
+                      <span className={styles.sub}>{r.to.onHand} on hand · minimum {r.to.reorderPoint}</span>
                     </div>
                   </td>
                   <td className="num" data-label="Units">{r.qty}</td>
@@ -207,7 +207,7 @@ export function TransfersScreen({ rows, categories, emptyText }: { rows: Transfe
               <div>
                 <dt>To {selected.toName}</dt>
                 <dd>{selected.to.onHand} → {selected.to.onHand + selected.qty} on hand</dd>
-                <dd className={styles.sub}>Reorder point {selected.to.reorderPoint} · <Cover at={selected.to} /></dd>
+                <dd className={styles.sub}>Minimum {selected.to.reorderPoint} · <Cover at={selected.to} /></dd>
               </div>
               <div>
                 <dt>Saves reordering</dt>

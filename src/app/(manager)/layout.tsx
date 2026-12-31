@@ -7,13 +7,13 @@ import { NavLinks, type NavItem } from "./NavLinks";
 import styles from "./shell.module.css";
 
 const ITEMS: NavItem[] = [
-  { href: "/recall", label: "Recall", milestone: 1 },
-  { href: "/stock", label: "Stock", milestone: 4 },
-  { href: "/stocktakes", label: "Stocktakes", milestone: 1 },
-  { href: "/transfers", label: "Transfers", milestone: 3 },
-  { href: "/orders", label: "Orders", milestone: 4 },
-  { href: "/analytics", label: "Analytics", milestone: 4 },
-  { href: "/trends", label: "Trends", milestone: 4 },
+  { href: "/recall", label: "Recall" },
+  { href: "/stock", label: "Stock" },
+  { href: "/stocktakes", label: "Stocktakes" },
+  { href: "/transfers", label: "Transfers" },
+  { href: "/orders", label: "Orders" },
+  { href: "/analytics", label: "Analytics" },
+  { href: "/trends", label: "Trends" },
 ];
 
 async function resetStatus(): Promise<string> {

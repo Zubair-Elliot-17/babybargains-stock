@@ -45,7 +45,7 @@ describe("transfers page", () => {
     list.mockResolvedValue(view());
     const all = await render();
     expect(all).toContain("nothing to move");
-    expect(all).toContain("No branch is both over its cover and able to help one below its reorder point.");
+    expect(all).toContain("No branch has spare stock for one that is running low.");
     expect(list).toHaveBeenLastCalledWith(expect.anything(), { to: undefined });
     const into = await render("BR-B");
     expect(into).toContain("No transfers into Bravo right now.");

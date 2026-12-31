@@ -59,7 +59,11 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
     <>
       <header className="page-head">
         <h1>Trends · {scope}</h1>
-        <p>Units sold, indexed so the busiest {RANGES[range].size === 1 ? "day" : "week"} in view is 100. Compare up to {MAX_TERMS} categories or products.</p>
+        <p>See how sales are changing. Compare up to {MAX_TERMS} categories or products.</p>
+        <details>
+          <summary>How this works</summary>
+          <p>Scores run from 0 to 100. In the chart, 100 is the busiest {RANGES[range].size === 1 ? "day" : "week"} shown, so 50 means half as many units sold.</p>
+        </details>
         <form className={`${styles.filters} toolbar`} method="get">
           {terms.map((x) => <input key={termKey(x)} type="hidden" name="t" value={termKey(x)} />)}
           {terms.length < MAX_TERMS && (
@@ -94,7 +98,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
       </header>
 
       <section className={`panel ${styles.section}`} aria-labelledby="interest">
-        <h2 id="interest">Interest over time · {RANGES[range].label}</h2>
+        <h2 id="interest">Sales over time · {RANGES[range].label}</h2>
         <ul className={charts.compared} aria-label="Compared">
           {t.terms.map((s, i) => (
             <li key={s.key}>
@@ -108,8 +112,8 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
         </ul>
         {empty ? <Empty height={320}>No sales for these in the period.</Empty> : (
           <TrendChart
-            label={`Interest over time, ${RANGES[range].label.toLowerCase()}: ${leader.name} leads with an average of ${leader.avg}; latest ${t.terms.map((s) => `${s.name} ${s.values.at(-1)}`).join(", ")}.`}
-            caption={`Interest over time, ${RANGES[range].label.toLowerCase()} (100 = busiest ${RANGES[range].size === 1 ? "day" : "week"})`}
+            label={`Sales over time, ${RANGES[range].label.toLowerCase()}: ${leader.name} leads with an average of ${leader.avg}; latest ${t.terms.map((s) => `${s.name} ${s.values.at(-1)}`).join(", ")}.`}
+            caption={`Sales over time, ${RANGES[range].label.toLowerCase()} (100 = busiest ${RANGES[range].size === 1 ? "day" : "week"})`}
             names={t.buckets.map((b) => day(b, "numeric"))}
             series={t.terms.map((s) => ({ name: s.name, values: s.values }))}
             ticks={ticks}
@@ -119,8 +123,8 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
       </section>
 
       <section className={`panel ${styles.section}`} aria-labelledby="branches">
-        <h2 id="branches">Interest by branch</h2>
-        <p className={styles.meta}>Share of each branch&apos;s units, all branches, 100 = the branch where it takes the biggest share.</p>
+        <h2 id="branches">Sales by branch</h2>
+        <p className={styles.meta}>How big a part of each branch&apos;s sales these are, across all branches. 100 is the highest.</p>
         {empty ? <Empty height={180}>No sales for these in the period.</Empty> : (
           <div className={styles.scroll}>
             <table>
@@ -152,7 +156,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           <h2 id="top">Related products · top</h2>
           {t.top.length === 0 ? <p className={styles.meta}>No sales in the period.</p> : (
             <table>
-              <thead><tr><th scope="col">Product</th><th scope="col" className="num">Interest</th></tr></thead>
+              <thead><tr><th scope="col">Product</th><th scope="col" className="num">Score</th></tr></thead>
               <tbody>
                 {t.top.map((p) => (
                   <tr key={p.sku}>
@@ -173,13 +177,13 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
                 {t.rising.map((p) => (
                   <tr key={p.sku}>
                     <th scope="row"><Link href={href([`sku:${p.sku}`])}>{p.name}</Link></th>
-                    <td className="num">{p.growth === null ? <span className="pill pill-warning">Breakout</span> : growth(p.growth)}</td>
+                    <td className="num">{p.growth === null ? <span className="pill pill-warning">New sales</span> : growth(p.growth)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-          <p className={styles.meta}>Daily units in the second half of the period against the first. Breakout: no sales in the first half.</p>
+          <p className={styles.meta}>Compares daily sales in the second half of the period with the first. New sales: none in the first half.</p>
         </section>
       </div>
     </>

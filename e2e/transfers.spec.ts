@@ -66,9 +66,9 @@ test("manager reviews the top suggestion and accepts it", async ({ page }) => {
   await expect(panel).toBeVisible();
   await expect(panel.getByText("Batches that move (oldest first)")).toBeVisible();
   await expect(panel.locator("li")).not.toHaveCount(0);
-  await expect(panel.getByText(/wks cover|no sales in 8 wks/).first()).toHaveClass(/estimated/);
-  // An empty branch says so, rather than an estimate of "0.0 wks".
-  await expect(panel).not.toContainText(/\b0\.0 wks/);
+  await expect(panel.getByText(/weeks of stock|no sales in 8 weeks/).first()).toHaveClass(/estimated/);
+  // An empty branch says so, rather than an estimate of "0.0 weeks".
+  await expect(panel).not.toContainText(/\b0\.0 weeks/);
   if (/^0 on hand/.test(await page.locator("tbody tr[data-selected] td").nth(1).locator("span").innerText())) {
     await expect(panel).toContainText("out of stock");
   }
@@ -256,7 +256,7 @@ test("an unknown receiving branch says so instead of showing an empty list", asy
   await signInManager(page);
   await page.goto("/transfers?to=BR-NOPE");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("isn't a branch");
-  await expect(page.getByText("No branch is both over its cover")).toHaveCount(0);
+  await expect(page.getByText("No branch has spare stock")).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("alert").getByRole("link", { name: "Show all branches" })).toHaveAttribute("href", "/transfers");
 });
 

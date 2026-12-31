@@ -4,6 +4,7 @@ import { checkLedgerInvariants, rebuildProjection, type InvariantReport } from "
 import { toMongoJsonSchema } from "@/domain/mongoSchema";
 import { validatedCollections } from "@/domain/schemas";
 import type { SeedData } from "./generate";
+import { seedOrders } from "./orders";
 
 export const SIZE_LIMIT_BYTES = 350 * 1024 * 1024;
 const DAY = 86_400_000;
@@ -51,6 +52,7 @@ export async function writeSeed(db: Db, data: SeedData, anchor: Date): Promise<S
   if (data.stocktakes.length) await c.stocktakes.insertMany(data.stocktakes);
   await insertChunked((d) => c.stocktakeLines.insertMany(d), data.stocktakeLines);
   await insertChunked((d) => c.movements.insertMany(d, { ordered: false }), data.movements);
+  await seedOrders(db, anchor);
   await rebuildProjection(db);
   const invariants = await checkLedgerInvariants(db);
   const stats = await db.stats();
@@ -122,6 +124,7 @@ export async function resetDemo(db: Db, now = new Date()): Promise<ResetReport> 
     await c.batches.updateMany({ recalledAt: { $exists: true } }, shift("recalledAt"));
     await shiftSalesDays(db, ms);
   }
+  await seedOrders(db, now); // after the shift: its lines copy the shifted deliveries
   await rebuildProjection(db);
   const invariants = await checkLedgerInvariants(db);
   await c.ops.updateOne(

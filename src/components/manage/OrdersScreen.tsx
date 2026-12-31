@@ -17,7 +17,7 @@ export function NewOrder(props: { branchId: string; supplierId: string; suggesti
   const router = useRouter();
   const id = useRef(crypto.randomUUID());
   const [lines, setLines] = useState<Line[]>(() =>
-    props.suggestions.map((s) => ({ sku: s.sku, name: s.name, qty: s.qty, include: true, note: `${s.onHand} on hand, reorder at ${s.reorderPoint}` })),
+    props.suggestions.map((s) => ({ sku: s.sku, name: s.name, qty: s.qty, include: true, note: `${s.onHand} on hand, minimum ${s.reorderPoint}` })),
   );
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false); // outcome unknown: only an identical resend is allowed
@@ -40,7 +40,7 @@ export function NewOrder(props: { branchId: string; supplierId: string; suggesti
 
   return (
     <section aria-label="New order lines">
-      {lines.length === 0 && <p className={styles.meta}>Nothing from this supplier needs ordering here: stock and open orders cover the reorder points. Add products below.</p>}
+      {lines.length === 0 && <p className={styles.meta}>Nothing from this supplier needs ordering here: stock and open orders cover the minimum levels. Add products below.</p>}
       {lines.length > 0 && (
         <table>
           <thead>

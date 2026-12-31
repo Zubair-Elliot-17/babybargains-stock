@@ -64,13 +64,26 @@ test("@phone sign-in with no network shows the retry message and frees the butto
   await expect(manager).toBeEnabled();
 });
 
-test("@phone the current nav item is scrolled into view, without moving the page", async ({ page }) => {
+test("@phone every nav destination is on screen at once, with 44px targets", async ({ page }) => {
   await signInManager(page);
-  for (const path of ["/trends", "/analytics", "/recall"]) {
-    await page.goto(path);
-    const current = page.getByRole("navigation", { name: "Main" }).locator('[aria-current="page"]');
-    await expect(current).toBeInViewport({ ratio: 1 });
-    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ["/trends", "/recall"]) {
+      await page.goto(path);
+      const links = nav.getByRole("listitem").getByRole("link");
+      await expect(links).toHaveCount(7);
+      for (const link of await links.all()) {
+        await expect(link).toBeInViewport({ ratio: 1 });
+        const box = (await link.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        // The label (and the Stocktakes badge) stays inside its own cell.
+        expect(await link.evaluate((a) => a.scrollWidth - a.clientWidth), `${await link.innerText()} at ${width}`).toBeLessThanOrEqual(0);
+      }
+      await expect(nav.locator('[aria-current="page"]')).toHaveAttribute("href", path);
+      // Page scroll only: wide data tables scroll inside their own box.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${path} at ${width}`).toBeLessThanOrEqual(0);
+    }
   }
 });
 
