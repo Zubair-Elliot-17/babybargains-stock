@@ -120,9 +120,9 @@ test("manager sends an order, receives it, and sees stock and analytics", async 
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Analytics" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Analytics · All branches");
-  await expect(page.getByRole("heading", { name: "Needs action" })).toBeVisible();
-  await expect(page.getByRole("img", { name: /^Weekly sales/ })).toBeVisible();
-  await expect(page.getByText("Open orders")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Needs attention" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Sales by day/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Late orders/ })).toBeVisible();
 });
 
 test("analytics charts each have a name and their data as a table beside them", async ({ page }) => {
@@ -130,22 +130,28 @@ test("analytics charts each have a name and their data as a table beside them", 
   await page.getByRole("button", { name: /Manager/ }).click();
   await page.waitForURL(/\/recall/);
   await page.goto("/analytics");
-  const charts = [/^Weekly sales/, /^Sales by category/, /^Weeks of cover/, /^Shelf stock at retail by batch age/, /^ABC split/, /^Average daily sales by branch and weekday/];
-  for (const name of charts) {
+  for (const name of [/^Sales by day, last 28 days/, /^Sales by category/]) {
     const chart = page.getByRole("img", { name });
     await expect(chart).toBeVisible();
-    // The table is a sibling, so role="img" does not hide it, and it has a caption and header cells.
+    // The table is a sibling (of the chart or its slider), so role="img" does not hide it.
     const table = chart.locator("xpath=following-sibling::div[contains(@class, 'sr-only')]/table");
     await expect(table.locator("caption")).not.toBeEmpty();
     expect(await table.locator("th[scope]").count()).toBeGreaterThan(1);
   }
-  // Branch league: a real table, one labelled 12-week sparkline per branch.
-  const league = page.getByRole("region", { name: "Branch league, last 30 days" });
-  const branches = await league.locator("tbody tr").count();
-  expect(branches).toBeGreaterThan(1);
-  await expect(league.getByRole("img", { name: /weekly sales over the last 12 weeks/ })).toHaveCount(branches);
-  // KPI sparkline is decorative: the tile's change chip states the trend.
-  await expect(page.locator("dl svg[aria-hidden]").first()).toBeAttached();
+  // The metric cards switch the chart, by click or arrow key.
+  await page.getByRole("tab", { name: /^Items sold/ }).click();
+  await expect(page.getByRole("img", { name: /^Items sold by day/ })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("img", { name: /^Average price per item by day/ })).toBeVisible();
+  // Keyboard reads a day's value.
+  const slider = page.getByRole("slider", { name: "Pick a day on the chart" });
+  await slider.focus();
+  const latest = await slider.getAttribute("aria-valuetext");
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).not.toHaveAttribute("aria-valuetext", latest!);
+  // Date ranges are plain links.
+  await page.getByRole("navigation", { name: "Date range" }).getByRole("link", { name: "Last 12 months" }).click();
+  await expect(page.getByRole("img", { name: /^Sales by week, last 12 months/ })).toBeVisible();
 });
 
 test("@phone a scanner's Enter adds the sale line and clears the box", async ({ page }) => {

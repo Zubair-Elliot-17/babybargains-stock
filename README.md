@@ -16,15 +16,14 @@ https://github.com/user-attachments/assets/5eccb7cc-5c85-4c36-a254-5a649d3d87ee
 
 | | |
 |---|---|
-| ![Sign-in: the recall claim beside two role choices](docs/screens/login.png) | ![Analytics: a strip of headline figures, the 12-month trend and sales by category](docs/screens/analytics.png) |
+| ![Sign-in: the recall claim beside two role choices](docs/screens/login.png) | ![Analytics: sales, items and price cards over a daily chart compared with the previous period](docs/screens/analytics.png) |
 | ![Stock for one branch: low products first, each with an Order link](docs/screens/stock.png) | ![Clerk phone: starting a blind stocktake for one branch](docs/screens/count-phone.png) |
 
 ## Design
 
-The UI is a calm finance-tool ledger: a white page, a quiet sidebar, hairline cells with soft corners,
-Geist for text and Geist Mono caps for labels. One lime is kept for "needs action" or "you are here": the
-current page, the low-stock count, a Low tag and the clerk's main button. Charts are hand-made server SVG with no chart library, and series never depend on
-hue alone. Tokens, contrast ratios and the rules are in [DESIGN.md](DESIGN.md).
+A light dashboard: deep teal sidebar, white cards on a grey canvas, Figtree for text and Geist Mono for
+SKUs and batch codes. Amber means "needs action"; red is kept for recalls and errors. Charts are
+hand-made SVG with no chart library. Tokens and rules are in [DESIGN.md](DESIGN.md).
 
 ## Why a ledger, not a counter
 
@@ -138,11 +137,10 @@ Orders/imports and analytics are Milestone 4.
 - **Stock (manager):** sellable on-hand per product for a branch or all branches, low stock first. With a
   branch chosen, each low row has an **Order** link that opens a supplier order for that branch with its
   low lines already suggested.
-- **Analytics (manager):** headline figures with the change on the previous 30 whole days, a 52-week
-  sales trend, sales by category, weeks of cover against each category's policy band, stock age at
-  retail, an ABC split, a branch league with sparklines and a weekday heatmap. Then the exceptions: low
-  stock (each row links to an order), dead stock with no sale in 90 days, orders over a week late, top
-  movers, supplier lead time and fill rate.
+- **Analytics (manager):** pick 7, 28 or 90 days or 12 months. A plain-English summary, then sales,
+  items sold and average price cards that switch one chart, compared with the previous period. Below:
+  top products, sales by category and branch, and what needs attention (low stock, stock not selling,
+  late orders).
 
 ## Counting in a stockroom dead spot
 

@@ -31,6 +31,7 @@ export function NewOrder(props: { branchId: string; supplierId: string; suggesti
     const r = await postCommand<{ _id: string }>("/api/orders", { branchId: props.branchId, supplierId: props.supplierId, lines: chosen.map((l) => ({ sku: l.sku, qty: l.qty })) }, id);
     setBusy(false);
     setLocked("error" in r && !!r.unknown);
+    if ("error" in r && r.unknown) router.refresh(); // it may have saved: drop cached pages
     if ("error" in r) return setError(r.error);
     router.push(`/orders?created=${encodeURIComponent(r.result._id)}`);
     router.refresh();

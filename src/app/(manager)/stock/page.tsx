@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import styles from "@/components/manage/manage.module.css";
 
 export const metadata = { title: "Stock · BabyBargains Stock" };
+export const unstable_dynamicStaleTime = 0; // stock levels must never come from the client cache
 
 const SHOWN = 200;
 

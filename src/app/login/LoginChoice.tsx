@@ -6,6 +6,14 @@ import styles from "./login.module.css";
 
 const DEFAULT_BRANCH = "BR-LEE";
 
+function Chevron({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m9 5 7 7-7 7" />
+    </svg>
+  );
+}
+
 export function LoginChoice({ branches }: { branches: { id: string; name: string }[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState<"manager" | "clerk" | null>(null);
@@ -34,11 +42,11 @@ export function LoginChoice({ branches }: { branches: { id: string; name: string
 
   return (
     <div className={styles.choices}>
-      <div className={styles.choice}>
+      <div className={`${styles.choice} ${styles.primary}`}>
         <h3 className={styles.role}>
           <button className={styles.roleBtn} onClick={() => signIn("manager")} disabled={busy !== null}>
             Manager
-            <span className={styles.arrow} aria-hidden>→</span>
+            <Chevron className={styles.arrow} />
           </button>
         </h3>
         <span className={styles.task}>Track a recall across 15 branches</span>
@@ -57,7 +65,7 @@ export function LoginChoice({ branches }: { branches: { id: string; name: string
             }}
           >
             Clerk
-            <span className={`${styles.arrow} ${clerkOpen ? styles.arrowOpen : ""}`} aria-hidden>→</span>
+            <Chevron className={`${styles.arrow} ${clerkOpen ? styles.arrowOpen : ""}`} />
           </button>
         </h3>
         <span className={styles.task}>Count stock on a phone</span>
@@ -70,7 +78,6 @@ export function LoginChoice({ branches }: { branches: { id: string; name: string
           </select>
           <button className="btn btn-primary" onClick={() => signIn("clerk")} disabled={busy !== null || !branchId}>
             Start counting{branchName ? ` at ${branchName}` : ""}
-            <span aria-hidden>→</span>
           </button>
         </div>
         <span className={styles.hint}>Opens in a phone-sized frame on desktop</span>

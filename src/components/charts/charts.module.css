@@ -1,113 +1,79 @@
-/* Server-rendered charts and stat tiles (DESIGN.md "Charts"). */
-/* Figure strip: one rounded hairline frame of cells, label above figure. */
-/* Each figure draws its left and top hairline 1px outside itself; the strip clips the ones on its
-   outer edges, so rules stay right however the row wraps. */
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  margin: 0 0 var(--space-4);
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-panel);
-  overflow: hidden;
-}
-
-.kpi {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  margin: -1px 0 0 -1px;
-  border-left: 1px solid var(--color-hairline);
-  border-top: 1px solid var(--color-hairline);
+/* Server-rendered charts, plus the analytics metric tabs (DESIGN.md "Charts"). */
+.chart {
+  position: relative;
   min-width: 0;
 }
 
-.kpi dt {
-  order: 1;
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-
-.kpi dd {
-  margin: 0;
-}
-
-.kpi > dd:first-of-type {
-  order: 2;
-  font-size: var(--text-strip);
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
-}
-
-.kpiFoot {
-  order: 3;
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
+/* Metric cards: the selected one is underlined in the series colour and drives the chart. */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
   gap: var(--space-2);
-  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.tab {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tab:hover {
+  background: var(--color-surface-quiet);
+}
+
+.tab[aria-selected="true"] {
+  border-color: var(--color-chart-1);
+  box-shadow: inset 0 -3px 0 var(--color-chart-1);
+}
+
+.tabLabel {
   font-size: var(--text-meta);
   color: var(--color-ink-muted);
 }
 
-/* The action figure: a lime block behind the number (the label says what it counts). */
-.kpi .warn {
-  justify-self: start;
-  padding: 2px var(--space-2);
-  margin-left: -2px;
-  border-radius: 6px;
-  background: var(--color-ticket);
+.tabValue {
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
-/* Signed change as plain text: arrow and sign carry direction, colour only adds weight. */
+/* Signed change as text: arrow and sign carry direction, colour only adds weight. */
 .change {
   font-size: var(--text-meta);
   font-weight: 600;
-  white-space: nowrap;
   color: var(--color-ink-muted);
 }
 
 .change[data-dir="up"] {
-  color: var(--color-ink);
+  color: var(--color-chart-1);
 }
 
 .change[data-dir="down"] {
-  color: var(--color-recall);
+  color: var(--color-ink);
 }
 
-.chart {
-  min-width: 0;
-}
-
-.spark {
-  flex: none;
-  overflow: visible;
-}
-
-.spark path {
-  fill: none;
-  stroke: var(--color-ink);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.spark circle {
-  fill: var(--color-accent);
-  stroke: var(--color-surface);
-  stroke-width: 1.5;
+.readout {
+  min-height: 3em;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-meta);
+  color: var(--color-ink);
 }
 
 /* Line chart: 48px y-axis column, plot, and a 24px x-axis band inside the fixed height. */
 .line {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
-  padding-bottom: 24px;
+  height: 280px;
+  margin-bottom: 24px;
 }
 
 .yAxis {
@@ -143,13 +109,9 @@
   border-top: 1px solid var(--color-hairline);
 }
 
-.area {
-  fill: none;
-}
-
 .stroke {
   fill: none;
-  stroke: var(--color-accent);
+  stroke: var(--color-chart-1);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -160,18 +122,7 @@
 }
 
 .hit:hover {
-  fill: color-mix(in srgb, var(--color-accent) 8%, transparent);
-}
-
-.endDot {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-surface);
-  pointer-events: none;
+  fill: color-mix(in srgb, var(--color-chart-1) 8%, transparent);
 }
 
 .xAxis {
@@ -191,7 +142,79 @@
   white-space: nowrap;
 }
 
-/* Bar list: name, track, value. Bars are 12px with a 4px rounded tip. */
+/* Only for ticks that sit on the plot edges (MetricChart). */
+.edgeTicks span:first-child {
+  transform: none;
+}
+
+.edgeTicks span:last-child {
+  transform: translateX(-100%);
+}
+
+.previous {
+  fill: none;
+  stroke: var(--color-chart-4);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+}
+
+.cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--color-control-border);
+  pointer-events: none;
+}
+
+.dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--color-chart-1);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  pointer-events: none;
+}
+
+/* Invisible slider laid over the plot (right of the y-axis); focus shows as an outline on it. */
+.scrub {
+  position: absolute;
+  top: 0;
+  left: 52px;
+  width: calc(100% - 52px);
+  height: 280px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.scrub::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 1px;
+}
+
+.scrub::-moz-range-thumb {
+  width: 1px;
+  height: 1px;
+  border: 0;
+  background: transparent;
+}
+
+.key {
+  width: 20px;
+  border-top: 2px solid var(--color-chart-1);
+}
+
+.keyPrevious {
+  border-top: 2px dashed var(--color-chart-4);
+}
+
+/* Bar list: name, track, value. */
 .bars {
   display: grid;
   gap: var(--space-2);
@@ -224,33 +247,14 @@
   height: 12px;
   min-width: 2px;
   border-radius: 0 3px 3px 0;
-  background: var(--color-ink);
+  background: var(--color-chart-1);
 }
 
-/* Out of band: recall red plus the printed word ("over" / "under"), never colour alone. */
-.bar[data-tone="warn"] {
-  background: var(--color-recall);
-}
-
-/* Healthy band: a decorative wash whose 2px edges carry the 3:1 contrast. */
-.band {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: var(--color-surface-quiet);
-  border-inline: 2px solid var(--color-control-border);
-}
 
 .barValue {
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-
-.note {
-  font-size: var(--text-meta);
-  font-weight: 600;
-  color: var(--color-recall);
 }
 
 .meter {
@@ -265,54 +269,11 @@
 .meter span {
   display: block;
   height: 100%;
-  background: var(--color-ink);
+  background: var(--color-chart-1);
 }
 
 .meter span[data-tone="warn"] {
-  background: var(--color-recall);
-}
-
-/* Stacked bar: 24px, segments separated by 2px of surface. */
-.stacks {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.stackName {
-  display: block;
-  margin-bottom: var(--space-1);
-  font-size: var(--text-meta);
-  color: var(--color-ink-muted);
-}
-
-.stack {
-  display: flex;
-  gap: 2px;
-  height: 24px;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.stack span {
-  flex-basis: 0;
-  min-width: 2px;
-}
-
-
-/* Values under a bar, keyed by the same swatches as the legend. */
-.stackValues {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin-top: var(--space-1);
-  font-size: var(--text-meta);
-  font-weight: 600;
-}
-
-.stackValues > span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+  background: var(--color-chart-3);
 }
 
 .legend {
@@ -337,83 +298,6 @@
   font-weight: 600;
 }
 
-.swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px var(--color-ink);
-}
-
-/* Heatmap: HTML cells that print their own value (DESIGN.md: the one fill exception). */
-.heat {
-  display: grid;
-  gap: 2px;
-  font-size: 12px;
-}
-
-.heatCol {
-  padding-bottom: var(--space-1);
-  text-align: center;
-  color: var(--color-ink-muted);
-}
-
-.heatRow {
-  display: flex;
-  align-items: center;
-  padding-right: var(--space-3);
-  font-size: var(--text-meta);
-  white-space: nowrap;
-}
-
-.heatRow[data-current] {
-  font-weight: 600;
-}
-
-.heatRow[data-current]::after {
-  content: " ◀";
-  font-size: 10px;
-  margin-left: var(--space-1);
-}
-
-.cell {
-  display: grid;
-  place-items: center;
-  min-height: 28px;
-  border-radius: 4px;
-  background: var(--color-surface-quiet);
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.cell[data-dark] {
-  color: #fff;
-}
-
-/* Overview panels share one chart height, and an empty state keeps it (one muted sentence). */
-.overview {
-  min-height: 180px;
-}
-
-/* The trend leads at two thirds; the category split sits beside it. */
-.lead {
-  display: grid;
-  gap: var(--space-4) var(--space-8);
-  grid-template-columns: minmax(0, 2fr) minmax(min(100%, 320px), 1fr);
-}
-
-/* Three overview charts in a row; they stack on narrow screens. */
-.pairs {
-  display: grid;
-  gap: var(--space-4) var(--space-8);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-}
-
-@media (max-width: 1023px) {
-  .lead {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .empty {
   display: grid;
   place-items: center;
@@ -423,68 +307,13 @@
   color: var(--color-ink-muted);
 }
 
-/* Branch league: the selected branch keeps its place, tinted and named "selected". */
-.league tr[data-current] > * {
-  background: var(--tint-accent);
-}
-
-.league td:last-child {
-  width: 1%;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin: 0 0 var(--space-3);
-}
-
-.facts dt {
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-
-.facts dd {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
-
-.facts :global(.pill) {
-  vertical-align: middle;
-}
-
-.short {
-  display: none;
-}
-
 @media (max-width: 767px) {
-  .kpis {
-    grid-template-columns: 1fr 1fr;
-  }
-  .kpi {
-    padding-inline: var(--space-3);
-  }
-  .kpi .change {
-    white-space: normal;
-  }
-  .full {
-    display: none;
-  }
-  .short {
-    display: inline;
-  }
   .barRow {
     grid-template-columns: minmax(64px, 88px) minmax(0, 1fr) auto;
     gap: var(--space-2);
   }
-  .heat {
-    font-size: 11px;
+  .tabValue {
+    font-size: var(--text-section);
   }
 }
 
@@ -495,4 +324,22 @@
   height: 12px;
   stroke-width: 2;
   stroke-linecap: round;
+}
+
+/* Analytics: date range links and the headline sentence. */
+.ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ranges [aria-current] {
+  border-color: var(--color-chart-1);
+  box-shadow: inset 0 -3px 0 var(--color-chart-1);
+}
+
+.summary {
+  margin: 0;
+  font-size: var(--text-section);
+  color: var(--color-ink);
 }

@@ -3,9 +3,9 @@ import localFont from "next/font/local";
 import "./globals.css";
 
 // Fonts are bundled (SIL OFL, see ./fonts) so builds never depend on a network fetch.
-const geist = localFont({
-  variable: "--font-geist",
-  src: [{ path: "./fonts/geist-latin-wght-normal.woff2", weight: "100 900", style: "normal" }],
+const figtree = localFont({
+  variable: "--font-figtree",
+  src: [{ path: "./fonts/figtree-latin-wght-normal.woff2", weight: "300 900", style: "normal" }],
 });
 const geistMono = localFont({
   variable: "--font-geist-mono",
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-GB" className={`${geist.variable} ${geistMono.variable}`}>
+    <html lang="en-GB" className={`${figtree.variable} ${geistMono.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -8,7 +8,7 @@
   margin: 0 0 var(--space-6);
   padding: 3px;
   border-radius: 10px;
-  background: var(--color-surface-quiet);
+  background: var(--color-hairline);
 }
 
 .tab {
@@ -29,10 +29,10 @@
 }
 
 .tab[aria-current="page"] {
-  color: var(--color-ink);
-  font-weight: 600;
+  color: var(--color-accent);
+  font-weight: 700;
   background: var(--color-surface);
-  box-shadow: 0 0 0 1px var(--color-hairline), 0 1px 2px rgba(23, 21, 18, 0.08);
+  box-shadow: 0 0 0 1px var(--color-hairline), 0 1px 2px rgba(22, 32, 42, 0.08);
 }
 
 .count {
@@ -44,8 +44,8 @@
 
 .tab[aria-current="page"] .count {
   color: #fff;
-  background: var(--color-ink);
-  border-color: var(--color-ink);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .empty {
@@ -70,6 +70,8 @@
   margin: 0;
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
 }
 
 .summary div {
@@ -83,18 +85,16 @@
 }
 
 .summary dt {
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-meta);
+  font-weight: 600;
   color: var(--color-ink-muted);
 }
 
 .summary dd {
   margin: 0;
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: -0.035em;
+  font-size: var(--text-strip);
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.1;
 }
 
@@ -102,7 +102,7 @@
   color: var(--color-warning);
 }
 
-/* The action figure: a lime block behind the number, as on Analytics. */
+/* The action figure: an amber wash behind the number, as on Analytics. */
 .action {
   display: inline-block;
   padding: 2px var(--space-2);

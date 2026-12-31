@@ -83,6 +83,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     c.inventory.createIndex({ sku: 1, branchId: 1 }), // transfer accept and suggestion preview read one SKU across branches
     c.stockPolicies.createIndex({ sku: 1 }),
     c.salesDays.createIndex({ branchId: 1, day: 1 }, { unique: true }),
+    c.salesDays.createIndex({ day: 1 }), // trends reads a date range across all branches
     c.rateLimits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     c.commandLog.createIndex({ origin: 1 }),
     // One OPEN stocktake per branch; a team counts into the same one.

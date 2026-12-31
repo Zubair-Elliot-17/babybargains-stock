@@ -54,36 +54,32 @@ export async function trends(db: Db, opts: { terms: Term[]; range: Range; branch
   const scopeCats = new Set(opts.terms.map((t) => (t.kind === "cat" ? t.id : product.get(t.id)!.category)));
   const scope = products.filter((p) => scopeCats.has(p.category)).map((p) => p._id);
 
-  const [facets] = await c.salesDays.aggregate<{
-    byDay: { _id: { day: Date; sku: string }; units: number }[];
-    byBranch: { _id: { branchId: string; sku: string }; units: number }[];
-    branchTotals: { _id: string; units: number }[];
-  }>([
-    { $match: { day: { $gte: new Date(today - (days - 1) * DAY), $lt: new Date(today + DAY) } } },
-    { $unwind: "$lines" },
-    {
-      $facet: {
-        byDay: [
-          { $match: { "lines.sku": { $in: scope }, ...(opts.branchId ? { branchId: opts.branchId } : {}) } },
-          { $group: { _id: { day: "$day", sku: "$lines.sku" }, units: { $sum: "$lines.qty" } } },
-        ],
-        byBranch: [{ $match: { "lines.sku": { $in: scope } } }, { $group: { _id: { branchId: "$branchId", sku: "$lines.sku" }, units: { $sum: "$lines.qty" } } }],
-        branchTotals: [{ $group: { _id: "$branchId", units: { $sum: "$lines.qty" } } }],
-      },
-    },
-  ]).toArray();
+  // Group in the database down to (sku, bucket, half) and (branch, sku): far fewer rows than one per sku per day.
+  const start = new Date(today - (days - 1) * DAY);
+  const half = Math.floor(days / 2);
+  const inRange = [{ $match: { day: { $gte: start, $lt: new Date(today + DAY) } } }, { $unwind: "$lines" }];
+  const units = { $sum: "$lines.qty" };
+  const [bySku, byBranch] = await Promise.all([
+    c.salesDays.aggregate<{ _id: { sku: string; bucket: number; late: boolean }; units: number }>([
+      ...(opts.branchId ? [{ $match: { branchId: opts.branchId } }] : []),
+      ...inRange,
+      { $match: { "lines.sku": { $in: scope } } },
+      { $group: { _id: { sku: "$lines.sku", bucket: { $floor: { $divide: [{ $subtract: ["$day", start] }, size * DAY] } }, late: { $gte: ["$day", new Date(start.getTime() + half * DAY)] } }, units } },
+    ]).toArray(),
+    c.salesDays.aggregate<{ _id: { branchId: string; sku: string }; units: number }>([...inRange, { $group: { _id: { branchId: "$branchId", sku: "$lines.sku" }, units } }]).toArray(),
+  ]);
 
-  // Units per sku per day back from today (0 = today).
-  const daily = new Map<string, number[]>();
-  for (const r of facets.byDay) {
-    const ago = Math.round((today - r._id.day.getTime()) / DAY);
-    if (!daily.has(r._id.sku)) daily.set(r._id.sku, Array(days).fill(0));
-    daily.get(r._id.sku)![days - 1 - ago] += r.units;
+  const perSku = new Map<string, { series: number[]; early: number; late: number }>();
+  for (const { _id, units } of bySku) {
+    let s = perSku.get(_id.sku);
+    if (!s) perSku.set(_id.sku, (s = { series: Array(buckets).fill(0), early: 0, late: 0 }));
+    s.series[_id.bucket] += units;
+    s[_id.late ? "late" : "early"] += units;
   }
   const raw = opts.terms.map((t) => {
-    const series = Array(buckets).fill(0);
-    for (const sku of skusOf(t)) daily.get(sku)?.forEach((u, d) => (series[Math.floor(d / size)] += u));
-    return series as number[];
+    const series: number[] = Array(buckets).fill(0);
+    for (const sku of skusOf(t)) perSku.get(sku)?.series.forEach((u, i) => (series[i] += u));
+    return series;
   });
   const peak = Math.max(0, ...raw.flat());
   const index = (v: number, top: number) => (top > 0 ? Math.round((v / top) * 100) : 0);
@@ -99,8 +95,12 @@ export async function trends(db: Db, opts: { terms: Term[]; range: Range; branch
   });
 
   // By branch: each term's share of all units the branch sold, indexed so the highest share = 100 (Google's regional interest).
-  const branchUnits = new Map(facets.byBranch.map((r) => [`${r._id.branchId}|${r._id.sku}`, r.units]));
-  const total = new Map(facets.branchTotals.map((r) => [r._id, r.units]));
+  const branchUnits = new Map<string, number>();
+  const total = new Map<string, number>();
+  for (const { _id, units } of byBranch) {
+    branchUnits.set(`${_id.branchId}|${_id.sku}`, units);
+    total.set(_id.branchId, (total.get(_id.branchId) ?? 0) + units);
+  }
   const rows = branches.map((b) => {
     const units = opts.terms.map((t) => skusOf(t).reduce((n, sku) => n + (branchUnits.get(`${b._id}|${sku}`) ?? 0), 0));
     return { branchId: b._id, name: b.name, code: b.code, units, share: units.map((u) => (total.get(b._id) ? u / total.get(b._id)! : 0)) };
@@ -109,11 +109,8 @@ export async function trends(db: Db, opts: { terms: Term[]; range: Range; branch
   const branchRows = rows.map(({ share, ...r }) => ({ ...r, index: share.map((s, i) => index(s, topShare[i])) }));
 
   // Top: most units in the range. Rising: daily rate in the later half against the earlier half.
-  const half = Math.floor(days / 2);
   const related = scope.map((sku) => {
-    const d = daily.get(sku) ?? [];
-    const early = d.slice(0, half).reduce((a, b) => a + b, 0);
-    const late = d.slice(half).reduce((a, b) => a + b, 0);
+    const { early, late } = perSku.get(sku) ?? { early: 0, late: 0 };
     return { sku, name: product.get(sku)!.name, units: early + late, late, growth: early > 0 ? (late / (days - half)) / (early / half) - 1 : null };
   });
   const topUnits = Math.max(0, ...related.map((r) => r.units));
