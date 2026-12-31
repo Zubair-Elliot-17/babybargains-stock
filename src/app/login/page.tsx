@@ -47,17 +47,6 @@ export default async function LoginPage() {
             {points}
           </details>
         </div>
-        {list && list.length > 0 && (
-          <div className={styles.batch}>
-            <p className={styles.batchHead}>
-              <span>Try a recall on batch <span className="mono">B-4471</span></span>
-              <span className={styles.batchNote}>{list.length} branches to check</span>
-            </p>
-            <ul className={styles.branches}>
-              {list.map((b) => <li key={b.id}>{b.name}</li>)}
-            </ul>
-          </div>
-        )}
         <p className={styles.footnote}>
           Fictional chain, synthetic data, resets nightly.{" "}
           <a href="https://github.com/Zubair-Elliot-17/babybargains-stock">Source on GitHub</a>
@@ -65,8 +54,7 @@ export default async function LoginPage() {
       </section>
       <div className={styles.panel}>
         <Wordmark />
-        <p className={styles.lede}>Stock control for a fictional UK chain of baby-goods shops.</p>
-        <p className={styles.session}>Demo: no password. Pick a role to look around.</p>
+        <p className={styles.lede}>Stock control for a fictional UK chain of baby-goods shops. No password needed.</p>
         <h2>Choose a demo role</h2>
         {list === null && (
           <p className="banner banner-error" role="alert">Couldn&apos;t load branches. Clerk sign-in is unavailable; reload to retry.</p>
