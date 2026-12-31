@@ -1,7 +1,7 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BarList } from "@/components/charts/BarList";
+import { Donut } from "@/components/charts/Donut";
 import { Change } from "@/components/charts/Change";
 import { MetricChart, type Metric } from "@/components/charts/MetricChart";
 import { niceCeil } from "@/components/charts/scale";
@@ -29,6 +29,7 @@ describe("chart primitives", () => {
     expect(p.visual.match(/role="tab"/g)).toHaveLength(2);
     expect(p.visual.match(/aria-selected="true"/g)).toHaveLength(1);
     expect(p.visual).toMatch(/d="M0\.0 50\.00h0M1000\.0 30\.00h0"/); // a gap, not a line through the missing day
+    expect(p.visual).toContain('d="M0.0 100L0.0 50.00L0.0 100ZM1000.0 100L1000.0 30.00L1000.0 100Z"'); // nor a fill
     expect(p.table).toContain('<th scope="col">Previous period</th>');
   });
 
@@ -38,11 +39,13 @@ describe("chart primitives", () => {
     expect(p.visual).not.toContain("previous");
   });
 
-  it("bar list lists every bar in its table", () => {
-    const p = parts(createElement(BarList, { label: "By category.", caption: "Sales", head: ["Category", "Sales"], bars: [{ name: "Cots", value: 9, text: "£9" }, { name: "Toys", value: 0, text: "£0" }] }));
+  it("donut prints each slice's value and share, in its legend and its table", () => {
+    const p = parts(createElement(Donut, { label: "By category.", caption: "Sales", head: ["Category", "Sales"], total: "£12", slices: [{ name: "Cots", value: 9, text: "£9", color: "red" }, { name: "Toys", value: 3, text: "£3", color: "blue" }] }));
     expect(p.label).toBe("By category.");
     expect(p.rows).toBe(2);
-    expect(p.table).toContain('<th scope="row">Cots</th><td>£9</td>');
+    expect(p.visual).toContain("<strong>£9</strong><span>75%</span>");
+    expect(p.visual).toContain('stroke-dashoffset="-75"');
+    expect(p.table).toContain('<th scope="row">Cots</th><td>£9</td><td>75%</td>');
   });
 
   it("rounds axis maxima to 1, 2 or 5 times a power of ten", () => {

@@ -3,6 +3,8 @@ import { requireManagerPage } from "@/auth/session";
 import { cols } from "@/domain/collections";
 import { stockView } from "@/domain/ledger/insights";
 import { getDb } from "@/lib/db";
+import { stockFill, stockStatus } from "@/lib/stockLevel";
+import { Stats } from "@/components/Stats";
 import styles from "@/components/manage/manage.module.css";
 
 export const metadata = { title: "Stock · BabyBargains Stock" };
@@ -17,7 +19,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const branches = await cols(db).branches.find({}, { projection: { name: 1 } }).sort({ name: 1 }).toArray();
   const branchId = branches.some((b) => b._id === params.branch) ? params.branch : undefined;
   const rows = await stockView(db, { branchId, q: params.q, lowOnly: params.low === "1" });
-  const low = rows.filter((r) => r.low).length;
+  const low = rows.filter((r) => r.low).length; // same set as the "Low stock only" filter
+  const out = rows.filter((r) => stockStatus(r) === "out").length;
+  const units = rows.reduce((n, r) => n + r.onHand, 0);
   const branchName = branches.find((b) => b._id === branchId)?.name;
   // Opens a supplier order for this branch with the low lines already suggested.
   const orderHref = (supplierId: string) => `/orders?branch=${encodeURIComponent(branchId ?? "")}&supplier=${encodeURIComponent(supplierId)}`;
@@ -26,7 +30,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <header className="page-head">
         <h1>Stock · {branchName ?? "All branches"}</h1>
         <p>
-          {rows.length} products{low ? ` · ${low} below reorder point` : ""}. On hand excludes recalled batches.
+          On hand excludes recalled batches.
           {rows.length > SHOWN ? ` Showing the first ${SHOWN}; search to narrow.` : ""}
           {!branchId && low > 0 ? " Choose a branch to order what it's low on." : ""}
         </p>
@@ -48,14 +52,21 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <button className="btn" type="submit">Show</button>
         </form>
       </header>
+      <Stats
+        items={[
+          { label: "Products", value: rows.length, icon: "box", hint: "in this view" },
+          { label: "Low stock", value: low, icon: "low", tone: "warning", hint: "below reorder point" },
+          { label: "Out of stock", value: out, icon: "out", tone: "coral", hint: "none to sell" },
+          { label: "Units on hand", value: units, icon: "layers", tone: "slate", hint: branchName ?? "across all branches" },
+        ]}
+      />
       <div className={`panel ${styles.scroll}`}>
         <table className="cards">
           <thead>
             <tr>
               <th scope="col">Product</th>
-              <th scope="col">SKU</th>
               <th scope="col">Category</th>
-              <th scope="col" className="num">On hand</th>
+              <th scope="col">On hand</th>
               <th scope="col" className="num">Reorder point</th>
               <th scope="col">Status</th>
               {branchId && <th scope="col"><span className="sr-only">Order</span></th>}
@@ -64,29 +75,50 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={branchId ? 7 : 6}>No products match{params.q?.trim() ? ` “${params.q.trim()}”` : " these filters"}.</td>
+                <td colSpan={branchId ? 6 : 5}>No products match{params.q?.trim() ? ` “${params.q.trim()}”` : " these filters"}.</td>
               </tr>
             )}
-            {rows.slice(0, SHOWN).map((r) => (
-              <tr key={r.sku}>
-                <th scope="row">{r.name}</th>
-                <td className="mono" data-label="SKU">{r.sku}</td>
-                <td data-label="Category">{r.category}</td>
-                <td className="num" data-label="On hand">{r.onHand}</td>
-                <td className="num" data-label="Reorder point">{r.reorderPoint || "–"}</td>
-                <td data-label="Status">
-                  {r.low && (branchId ? <span className="pill pill-warning">Low</span> : (
-                    <span className={styles.lowAt}>
-                      <span className="pill pill-warning">Low at</span>
-                      {branches.filter((b) => r.lowAt.includes(b._id)).map((b) => (
-                        <Link key={b._id} className={styles.rowAction} href={`/stock?branch=${encodeURIComponent(b._id)}&low=1`}>{b.name}</Link>
-                      ))}
+            {rows.slice(0, SHOWN).map((r) => {
+              const status = stockStatus(r);
+              return (
+                <tr key={r.sku}>
+                  <th scope="row">
+                    <span className="item">
+                      <span className="icon" data-icon={r.category} aria-hidden />
+                      <span>
+                        {r.name}
+                        <small className="mono">{r.sku}</small>
+                      </span>
                     </span>
-                  ))}
-                </td>
-                {branchId && <td>{r.low && r.supplierId && <Link className={styles.rowAction} href={orderHref(r.supplierId)} aria-label={`Order ${r.name} for ${branchName}`}>Order</Link>}</td>}
-              </tr>
-            ))}
+                  </th>
+                  <td className={styles.category} data-label="Category">{r.category}</td>
+                  <td data-label="On hand">
+                    <span className={styles.level}>
+                      <span className={styles.qty}>{r.onHand}</span>
+                      <span className={styles.bar} data-status={branchId || status === "out" ? status : "ok"} aria-hidden>
+                        <span style={{ width: `${stockFill(r.onHand, r.reorderPoint) * 100}%` }} />
+                      </span>
+                    </span>
+                  </td>
+                  <td className="num" data-label="Reorder point">{r.reorderPoint || "–"}</td>
+                  <td data-label="Status">
+                    <span className={styles.lowAt}>
+                      {status === "out" && <span className="pill pill-out">Out of stock</span>}
+                      {status === "ok" && <span className="pill pill-active">In stock</span>}
+                      {branchId ? status === "low" && <span className="pill pill-warning">Low</span> : r.low && (
+                        <>
+                          <span className="pill pill-warning">Low at</span>
+                          {branches.filter((b) => r.lowAt.includes(b._id)).map((b) => (
+                            <Link key={b._id} className={styles.rowAction} href={`/stock?branch=${encodeURIComponent(b._id)}&low=1`}>{b.name}</Link>
+                          ))}
+                        </>
+                      )}
+                    </span>
+                  </td>
+                  {branchId && <td>{r.low && r.supplierId && <Link className="btn" href={orderHref(r.supplierId)} aria-label={`Order ${r.name} for ${branchName}`}>Order</Link>}</td>}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

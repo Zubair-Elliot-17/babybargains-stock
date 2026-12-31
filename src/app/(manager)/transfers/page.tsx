@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { requireManagerPage } from "@/auth/session";
+import { cols } from "@/domain/collections";
 import { listTransferSuggestions, transfersInTransit, type InTransitRow, type TransfersView } from "@/domain/ledger/read";
 import { VELOCITY_WEEKS } from "@/domain/ledger/transfers";
 import { getDb } from "@/lib/db";
-import { when } from "@/lib/format";
+import { money, when } from "@/lib/format";
 import { count } from "@/lib/plural";
+import { Stats } from "@/components/Stats";
 import { TransfersScreen } from "@/components/transfers/TransfersScreen";
 import styles from "@/components/transfers/transfers.module.css";
 
@@ -16,9 +18,12 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const requested = (await searchParams).to;
   let view: TransfersView;
   let inTransit: InTransitRow[];
+  let categories: Record<string, string>;
   try {
     const db = await getDb();
-    [view, inTransit] = await Promise.all([listTransferSuggestions(db, { to: requested || undefined }), transfersInTransit(db)]);
+    [view, inTransit] = await Promise.all([listTransferSuggestions(db, { to: requested || undefined }), transfersInTransit(db, requested || undefined)]);
+    const found = await cols(db).products.find({ _id: { $in: view.suggestions.map((r) => r.sku) } }, { projection: { category: 1 } }).toArray();
+    categories = Object.fromEntries(found.map((p) => [p._id, p.category]));
   } catch (err) {
     console.error("transfers page: failed to load suggestions", err);
     return (
@@ -42,6 +47,10 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
     );
   }
   const n = view.total;
+  const moving = view.suggestions.reduce((sum, r) => sum + r.qty, 0);
+  const worth = view.suggestions.reduce((sum, r) => sum + r.valuePence, 0);
+  const onTheWay = inTransit.reduce((sum, r) => sum + r.units, 0);
+  const shown = view.total > view.suggestions.length ? `in the top ${view.suggestions.length}` : "if all are accepted";
   return (
     <>
       <header className="page-head">
@@ -63,6 +72,14 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
           <button className="btn" type="submit">Show</button>
         </form>
       </header>
+      <Stats
+        items={[
+          { label: "Suggested moves", value: n, icon: "swap", hint: to ? `into ${to.name}` : "across all branches" },
+          { label: "Units to move", value: moving, icon: "layers", tone: "slate", hint: shown },
+          { label: "Retail value", value: money(worth), icon: "money", tone: "coral", hint: shown },
+          { label: "On the way", value: onTheWay, icon: "truck", tone: "warning", hint: inTransit.length === 50 ? "in the latest 50 transfers" : "units awaiting a clerk" },
+        ]}
+      />
       {view.blocked.length > 0 && (
         <p className="banner" role="note">
           Left out while a stocktake is in progress: {view.blocked.map((b) => b.name).join(", ")}.
@@ -75,11 +92,12 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       )}
       <TransfersScreen
         rows={view.suggestions}
+        categories={categories}
         emptyText={to ? `No transfers into ${to.name} right now.` : "No branch is both over its cover and able to help one below its reorder point."}
       />
       {inTransit.length > 0 && (
         <section className={`panel ${styles.inTransit}`} aria-labelledby="in-transit">
-          <h2 id="in-transit">In transit · {count(inTransit.reduce((n, r) => n + r.units, 0), "unit")}</h2>
+          <h2 id="in-transit">In transit · {count(onTheWay, "unit")}{inTransit.length === 50 ? " (latest 50 transfers)" : ""}</h2>
           <table className="cards">
             <thead>
               <tr><th scope="col">Product</th><th scope="col">From</th><th scope="col">To</th><th scope="col" className="num">Units</th><th scope="col">Dispatched</th></tr>

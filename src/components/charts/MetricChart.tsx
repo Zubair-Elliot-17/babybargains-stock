@@ -2,13 +2,14 @@
 
 import { useId, useRef, useState, type PointerEvent } from "react";
 import { Change } from "./Change";
+import { IconChip } from "./Icon";
 import styles from "./charts.module.css";
 import { niceCeil } from "./scale";
 import { SrTable } from "./SrTable";
 
 // Text arrives preformatted from the server, so server and browser can't disagree on locale output.
 export interface Metric {
-  id: string;
+  id: "sales" | "units" | "price";
   label: string;
   total: string;
   change: number | null;
@@ -32,6 +33,10 @@ export function MetricChart({ metrics, names, unit, phrase }: { metrics: Metric[
   const y = (v: number) => 100 - (v / max) * 100;
   // "h0" makes a lone point between gaps show as a dot (round line caps).
   const path = (vs: (number | null)[]) => vs.map((v, i) => (v === null ? "" : `${i && vs[i - 1] !== null ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(2)}h0`)).join("");
+  // The soft fill under this period's line: one closed shape per unbroken run of days.
+  const area = m.values
+    .flatMap((v, i) => (v === null ? [] : [`${i && m.values[i - 1] !== null ? "L" : `M${x(i).toFixed(1)} 100L`}${x(i).toFixed(1)} ${y(v).toFixed(2)}${i < n - 1 && m.values[i + 1] !== null ? "" : `L${x(i).toFixed(1)} 100Z`}`]))
+    .join("");
   const read = (i: number) => `${unit === "week" ? "Week of " : ""}${names[i]}: ${m.texts[i]}${m.previous ? `, previous ${m.previousTexts[i]}` : ""}`;
   const title = `${m.label} by ${unit}, last ${phrase}`;
   const ticks = [...new Set([0, 1, 2, 3].map((i) => Math.round((i * (n - 1)) / 3)))];
@@ -68,6 +73,7 @@ export function MetricChart({ metrics, names, unit, phrase }: { metrics: Metric[
               select(to);
             }}
           >
+            <IconChip name={t.id} />
             <span className={styles.tabLabel}>{t.label}</span>
             <span className={styles.tabValue}>{t.total}</span>
             <Change value={t.change} />
@@ -84,6 +90,7 @@ export function MetricChart({ metrics, names, unit, phrase }: { metrics: Metric[
             <div className={styles.plot}>
               {[0, 50].map((top) => <span key={top} className={styles.grid} style={{ top: `${top}%` }} />)}
               <svg viewBox="0 0 1000 100" preserveAspectRatio="none" focusable="false">
+                <path className={styles.area} d={area} />
                 {m.previous && <path className={styles.previous} d={path(m.previous)} vectorEffect="non-scaling-stroke" />}
                 <path className={styles.stroke} d={path(m.values)} vectorEffect="non-scaling-stroke" />
               </svg>

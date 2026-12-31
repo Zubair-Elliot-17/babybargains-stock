@@ -10,6 +10,7 @@ import type { TransferRow, TransfersView } from "@/domain/ledger/read";
 let token = "";
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: token }) }) }));
 vi.mock("@/lib/db", () => ({ getDb: async () => ({}) }));
+vi.mock("@/domain/collections", () => ({ cols: () => ({ products: { find: () => ({ toArray: async () => [] }) } }) })); // row thumbnails
 const list = vi.fn<(db: unknown, opts: { to?: string }) => Promise<TransfersView>>();
 vi.mock("@/domain/ledger/read", () => ({ listTransferSuggestions: (db: unknown, opts: { to?: string }) => list(db, opts), transfersInTransit: async () => [] }));
 

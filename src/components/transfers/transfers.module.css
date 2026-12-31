@@ -40,7 +40,8 @@
 
 /* Beside the panel the table is narrow and long SKUs split mid-code; the panel shows the SKU. */
 @media (min-width: 1280px) {
-  .withPanel .table th .sub {
+  .withPanel .table th .sub,
+  .withPanel .table .thumb {
     display: none;
   }
 }

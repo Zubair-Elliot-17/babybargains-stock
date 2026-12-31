@@ -24,7 +24,7 @@ function Cover({ at }: { at: BranchPosition }) {
   );
 }
 
-export function TransfersScreen({ rows, emptyText }: { rows: TransferRow[]; emptyText: string }) {
+export function TransfersScreen({ rows, categories, emptyText }: { rows: TransferRow[]; categories: Record<string, string>; emptyText: string }) {
   const router = useRouter();
   const [selected, setSelected] = useState<TransferRow | null>(null);
   const [commandId, setCommandId] = useState("");
@@ -151,8 +151,13 @@ export function TransfersScreen({ rows, emptyText }: { rows: TransferRow[]; empt
               {rows.map((r) => (
                 <tr key={rowKey(r)} data-selected={selected && rowKey(selected) === rowKey(r) ? "" : undefined}>
                   <th scope="row">
-                    {r.productName}
-                    <span className={`${styles.sub} mono`}>{r.sku}</span>
+                    <span className="item">
+                      <span className={`icon ${styles.thumb}`} data-icon={categories[r.sku] ?? "box"} aria-hidden />
+                      <span>
+                        {r.productName}
+                        <span className={`${styles.sub} mono`}>{r.sku}</span>
+                      </span>
+                    </span>
                   </th>
                   <td data-label="From">
                     <div>

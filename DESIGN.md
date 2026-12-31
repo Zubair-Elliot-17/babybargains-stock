@@ -5,7 +5,7 @@ with a soft edge, a deep teal sidebar with icons, and a small set of colours tha
 Figtree for text, Geist Mono only for SKUs and batch codes. Tokens live in `src/app/globals.css`.
 
 ## What we don't do
-No gradients, no purple, no lime, no mono caps labels, no all caps, no rows of identical cards, no
+No gradients, no purple, no lime, no mono caps labels, no all caps, no rows of identical feature cards (summary figures are the exception), no
 centred page copy. Sentence case everywhere. Coral is never small text.
 
 ## Type
@@ -26,19 +26,22 @@ centred page copy. Sentence case everywhere. Coral is never small text.
 | `--color-amber`, `--color-ticket` | #f2a81d, #ffe2a6 | needs action: review count, Low tag, action figure | ink on both above 8 |
 | `--color-warning` | #8a5a00 | warning text | 5.9 on white |
 | `--color-recall`, `--tint-recall` | #c0261d, #fcebe9 | recall, destructive, errors | 5.9 on white |
-| `--color-chart-1` to `-4` | #0f6b66 teal, #d4583a coral, #b4740e amber, #64748b slate | chart series | each 3:1 or better on white |
+| `--color-chart-1` to `-5` | #0f6b66 teal, #d4583a coral, #b4740e amber, #64748b slate, #5b8def blue | chart series | each 3:1 or better on white |
 | `--color-canvas`, `--color-surface-quiet` | #f4f6f8 | page ground, table header strip, bar tracks | |
 | `--color-hairline` | #e1e7ec | card edges, row rules (decorative) | |
 | `--color-control-border` | #7c8a96 | input and button borders | 3.5 on white |
 | `--tint-accent` | #e2f1ef | selected rows, hover, current branch | |
 
 ## Structure
-- Cards (`.panel`): white, hairline, 14px radius, soft shadow (`--shadow-panel`), 16px padding. Empty
+- Cards (`.panel`): white, hairline, 16px radius, soft shadow (`--shadow-panel`), 16px padding. Empty
   states are a dashed card on the canvas.
 - Tables sit in cards: quiet header strip with rounded ends, hairline rows, numbers right-aligned.
-- Status tags (`.pill`): fully rounded. OK shows nothing; Low is ink on amber; recalled is white on red.
+- Status tags (`.pill`): fully rounded. In stock is teal on tint; Low is ink on amber; Out of stock is white on ink; recalled is white on red.
 - Banners: white with a teal left edge; errors use the recall tint and edge.
 - Controls 8px radius, 44px minimum target.
+- Summary cards (`components/Stats.tsx`): icon chip, label, figure, one line of context.
+- Icons and product thumbnails: `.icon[data-icon]` masks in `globals.css`; each category keeps one colour.
+- Stock-level bar: the reorder point sits at the halfway tick (`lib/stockLevel.ts`).
 
 ## Sidebar (manager)
 A 244px sticky deep teal sidebar: wordmark, nav with an icon per route, then who is signed in and sign
@@ -47,6 +50,10 @@ names stay plain text; a dot pulses while a page loads. The current page is a wh
 and a coral icon
 (`aria-current` names it). The Stocktakes count is an amber badge. Below 1024px it becomes a top bar and
 the nav scrolls sideways.
+
+## Top bar (manager)
+A slim white bar: product search (plain GET to `/stock?q=`) and the demo-data notice. The sidebar colour
+runs the full page height behind the sticky nav.
 
 ## Clerk phone
 The same language in a phone frame (440px, 28px radius on desktop) with a teal header. The primary
@@ -73,7 +80,7 @@ Hand-made server SVG and HTML in `src/components/charts/`, no chart library and 
 - Every chart is `role="img"` with a one-sentence `aria-label` that states the takeaway, plus a
   `<table class="sr-only">` sibling (never a child: `role="img"` hides children) with a caption and
   `th scope` headers. `.sr-only` tables use `table-layout: fixed` so they never widen the page.
-- Series use `--color-chart-1` to `-4`; colour is never the only signal (arrow and sign, printed
+- Series use `--color-chart-1` to `-5`; colour is never the only signal (arrow and sign, printed
   words, dash or hatch).
 
 ## Honest numbers
