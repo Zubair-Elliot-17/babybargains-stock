@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/5eccb7cc-5c85-4c36-a254-5a649d3d87ee
 
 ## Design
 
-A light dashboard: deep teal sidebar, white cards on a grey canvas, Figtree for text and Geist Mono for
+A light dashboard: white sidebar, white cards on a grey canvas, one cobalt accent, Figtree for text and Geist Mono for
 SKUs and batch codes. Amber means "needs action"; red is kept for recalls and errors. Charts are
 hand-made SVG with no chart library. Tokens and rules are in [DESIGN.md](DESIGN.md).
 

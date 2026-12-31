@@ -1,30 +1,30 @@
 /* Design tokens: see DESIGN.md. */
 :root {
-  /* Cool grey canvas, white cards, deep teal brand; coral highlights, amber needs action, red is recall only. */
-  --color-ink: #16202a;
-  --color-ink-muted: #52606d;
+  /* Neutral greys, white cards, cobalt brand; orange highlights, amber needs action, red is recall only. */
+  --color-ink: #0f172a;
+  --color-ink-muted: #5b6473;
   --color-surface: #ffffff;
-  --color-surface-quiet: #f4f6f8; /* table header strip, hover, empty bar tracks */
-  --color-canvas: #f4f6f8; /* page ground behind cards */
-  --color-accent: #0f6b66;
-  --color-accent-hover: #0b5550;
+  --color-surface-quiet: #f6f7f9;
+  --color-canvas: #f6f7f9;
+  --color-accent: #2456e6;
+  --color-accent-hover: #1c44ba;
   --color-accent-ink: #ffffff;
-  --color-side: #0c3b39; /* sidebar and login hero */
-  --color-side-ink: #c4dcda;
-  --color-coral: #d4583a; /* marks and large highlights; not small text */
+  --color-side: #0f172a;
+  --color-side-ink: #c3cbdb;
+  --color-coral: #d9731a;
   --color-amber: #f2a81d; /* "needs action" fill, ink text on it */
   --color-ticket: #ffe2a6; /* amber wash behind ink text; never text or a bare mark */
   --color-recall: #c0261d;
   --color-warning: #8a5a00;
-  --color-hairline: #e1e7ec;
-  --color-control-border: #7c8a96;
-  --color-chart-1: #0f6b66; /* teal */
-  --color-chart-2: #d4583a; /* coral */
-  --color-chart-3: #b4740e; /* amber */
-  --color-chart-4: #64748b; /* slate */
-  --color-chart-5: #5b8def;
-  --tint-accent: #e2f1ef; /* selected rows, the current branch */
-  --tint-coral: #fdeae4;
+  --color-hairline: #e4e7ec;
+  --color-control-border: #7d8594;
+  --color-chart-1: #2456e6;
+  --color-chart-2: #d9731a;
+  --color-chart-3: #0b7a53;
+  --color-chart-4: #d6457a;
+  --color-chart-5: #0e93b8;
+  --tint-accent: #e8eefc; /* selected rows, the current branch */
+  --tint-coral: #fdeee0;
   --tint-warning: #fff2d4;
   --tint-recall: #fcebe9;
 
@@ -49,8 +49,8 @@
 
   --radius: 8px;
   --radius-panel: 16px;
-  --shadow-panel: 0 1px 2px rgba(22, 32, 42, 0.04), 0 8px 24px rgba(22, 32, 42, 0.06);
-  --shadow-dialog: 0 1px 2px rgba(22, 32, 42, 0.06), 0 16px 40px rgba(22, 32, 42, 0.14);
+  --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --shadow-dialog: 0 1px 2px rgba(15, 23, 42, 0.06), 0 16px 40px rgba(15, 23, 42, 0.14);
   --motion: 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -194,7 +194,7 @@ select {
   font-weight: 600;
   font-size: var(--text-table);
   white-space: nowrap;
-  box-shadow: 0 1px 0 rgba(22, 32, 42, 0.04);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04);
 }
 
 .btn:disabled {
@@ -497,13 +497,13 @@ p.panel {
 .icon[data-tone="warning"] { color: var(--color-warning); background: var(--tint-warning); }
 .icon[data-tone="recall"] { color: var(--color-recall); background: var(--tint-recall); }
 .icon[data-tone="coral"] { color: var(--color-coral); background: var(--tint-coral); }
-.icon[data-tone="slate"] { color: var(--color-chart-4); background: var(--color-surface-quiet); }
+.icon[data-tone="slate"] { color: var(--color-ink-muted); background: var(--color-surface-quiet); }
 
 /* Product categories each keep one colour. */
 .icon[data-icon="pram"] { color: var(--color-coral); background: var(--tint-coral); }
 .icon[data-icon="monitor"] { color: var(--color-chart-4); background: var(--color-surface-quiet); }
 .icon[data-icon="clothing"] { color: var(--color-chart-5); background: var(--color-surface-quiet); }
-.icon[data-icon="toy"] { color: var(--color-chart-3); background: var(--tint-warning); }
+.icon[data-icon="toy"] { color: var(--color-chart-3); background: var(--color-surface-quiet); }
 
 [data-icon="cot"] { --glyph: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%205v15M21%205v15M3%2015h18M3%208h18M7%208v7M12%208v7M17%208v7'/%3E%3C/svg%3E"); }
 [data-icon="pram"] { --glyph: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M4%2011h14a7%207%200%200%201-7%205%207%207%200%200%201-7-5zM11%2011V4a7%207%200%200%201%207%207M18%2011l2-6h2M8%2020h.01M15%2020h.01'/%3E%3C/svg%3E"); }

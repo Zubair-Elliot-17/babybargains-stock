@@ -1,4 +1,4 @@
-/* Manager shell: a full-height teal sidebar and slim top bar on desktop, a top bar with a sideways-scrolling nav below 1024px. */
+/* Manager shell: a full-height white sidebar and slim top bar on desktop, a top bar with a sideways-scrolling nav below 1024px. */
 .shell {
   min-height: 100vh;
   display: grid;
@@ -11,7 +11,8 @@
   content: "";
   grid-column: 1;
   grid-row: 1 / -1;
-  background: var(--color-side); /* the sticky nav is one screen tall; this carries it to the page end */
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-hairline); /* the sticky nav is one screen tall; this carries it to the page end */
 }
 
 .topbar {
@@ -62,12 +63,8 @@
   flex-direction: column;
   gap: var(--space-6);
   padding: var(--space-6) var(--space-3) var(--space-4);
-  background: var(--color-side);
-  color: #fff;
-}
-
-.mast :focus-visible {
-  outline-color: #fff;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-hairline);
 }
 
 .mast > :first-child {
@@ -91,7 +88,7 @@
   min-height: 44px;
   padding: 0 var(--space-3);
   border-radius: 10px;
-  color: var(--color-side-ink);
+  color: var(--color-ink-muted);
   font-size: var(--text-body);
   font-weight: 500;
   text-decoration: none;
@@ -99,20 +96,20 @@
 }
 
 .link:visited {
-  color: var(--color-side-ink);
+  color: var(--color-ink-muted);
 }
 
 .link:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.09);
+  color: var(--color-ink);
+  background: var(--color-surface-quiet);
 }
 
-/* Current page: a white block with teal text; aria-current names it. */
+/* Current page: a tinted block with accent text; aria-current names it. */
 .link[aria-current="page"],
 .link[aria-current="page"]:visited {
   color: var(--color-accent);
   font-weight: 700;
-  background: #fff;
+  background: var(--tint-accent);
 }
 
 /* Icons are CSS masks keyed by route, so they follow the link's colour and add nothing to its name. */
@@ -124,10 +121,6 @@
   background: currentColor;
   -webkit-mask: var(--icon) center / contain no-repeat;
   mask: var(--icon) center / contain no-repeat;
-}
-
-.link[aria-current="page"]::before {
-  background: var(--color-coral);
 }
 
 .link[href="/recall"] {
@@ -166,25 +159,17 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-4) var(--space-2) 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 1px solid var(--color-hairline);
 }
 
 .who {
   font-size: var(--text-meta);
-  color: var(--color-side-ink);
+  color: var(--color-ink-muted);
   white-space: nowrap;
 }
 
 .signout :global(.btn) {
   justify-content: center;
-  background: transparent;
-  border-color: rgba(255, 255, 255, 0.4);
-  color: #fff;
-}
-
-.signout :global(.btn:hover) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: #fff;
 }
 
 .content {
@@ -228,6 +213,8 @@
     align-items: center;
     gap: 0 var(--space-4);
     padding: var(--space-2) var(--space-6) 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-hairline);
   }
   .mast > :first-child {
     padding-inline: 0;
