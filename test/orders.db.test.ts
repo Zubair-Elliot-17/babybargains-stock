@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { cols } from "@/domain/collections";
+import { handBatchCode, BATCH_CODE } from "@/domain/batchCode";
 import { applyPriceList } from "@/domain/ledger/catalogue";
 import { cancelPurchaseOrder, createPurchaseOrder, listPurchaseOrders, receivePurchaseOrder, suggestOrderLines } from "@/domain/ledger/orders";
 import { checkLedgerInvariants } from "@/domain/ledger/read";
@@ -147,6 +148,47 @@ describe("purchase orders", () => {
   it("stores a price-list name starting with $ as text, not as a field reference", async () => {
     await run((c, s, k) => applyPriceList(c, s, k, { supplierId: "SUP-OAK", list: { ref: "PL-$", items: [{ sku: COT, name: "$_id", price: 10000 }] } }));
     expect((await cols(t.db).products.findOne({ _id: COT }))?.name).toBe("$_id");
+  });
+
+  it("gives each order its own hand-receive batch code, so recalling one leaves other orders' stock alone", async () => {
+    const [a, b] = [await create([{ sku: COT, qty: 1 }]), await create([{ sku: COT, qty: 1 }])];
+    const [codeA, codeB] = [a, b].map((o) => handBatchCode(o.result._id, new Date("2026-12-31T10:00:00Z")));
+    expect(codeA).toMatch(/^D-20261231-[0-9A-F]{12}$/);
+    expect(codeA).toMatch(BATCH_CODE);
+    expect(codeB).not.toBe(codeA);
+    expect(handBatchCode("x".repeat(100), new Date())).toMatch(BATCH_CODE); // never over 40
+  });
+
+  it("a price stays within half to double of the seeded price, however many lists move it", async () => {
+    const apply = (ref: string, price: number) => run((c, s, k) => applyPriceList(c, s, k, { supplierId: "SUP-OAK", list: { ref, items: [{ sku: COT, name: "Test Cot · Oak", price }] } }));
+    await apply("PL-U1", 20000);
+    await expect(apply("PL-U2", 40000)).rejects.toMatchObject({ code: "PRICE_OUT_OF_RANGE" });
+    await apply("PL-D1", 5000);
+    await expect(apply("PL-D2", 2500)).rejects.toMatchObject({ code: "PRICE_OUT_OF_RANGE" });
+  });
+
+  it("caps the products visitor price lists rename or add between resets, even for lists applied at once", async () => {
+    const toy = { batchTracked: false, category: "toy" as const, attributes: { ageMonthsMin: 0, material: "Wood" } };
+    const old = Array.from({ length: 32 }, (_, i) => ({ _id: `R-${i}`, parentSku: `R-${i}`, name: "Old", supplierId: "SUP-W", price: 100, ...toy }));
+    await cols(t.db).products.insertMany(old);
+    const rename = (ref: string, from: number, n: number, name = "New", extra: Parameters<typeof run>[1] = {}) =>
+      run((c, s, k) => applyPriceList(c, s, k, { supplierId: "SUP-W", list: { ref, items: old.slice(from, from + n).map((p) => ({ sku: p._id, name, price: 100 })) } }), extra);
+    await rename("PL-1", 0, 10);
+    await rename("PL-2", 10, 10);
+    await rename("PL-again", 0, 10, "Newer"); // the same products again don't count twice
+    const add = (ref: string, skus: string[]) =>
+      run((c, s, k) => applyPriceList(c, s, k, { supplierId: "SUP-W", list: { ref, items: skus.map((sku) => ({ sku, name: sku, price: 100 })) }, add: skus.map((sku) => ({ sku, ...toy })) }));
+    await add("PL-add", ["N-1", "N-2", "N-3", "N-4", "N-5"]); // 25
+    const both = await Promise.allSettled([rename("PL-3", 20, 4), add("PL-4", ["N-6", "N-7", "N-8", "N-9"])]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]); // 29, not 33
+    await expect(rename("PL-5", 24, 2)).rejects.toMatchObject({ code: "TOO_MANY_DEMO_CHANGES" });
+    await rename("PL-6", 24, 1); // the 30th
+    await expect(add("PL-7", ["N-10"])).rejects.toMatchObject({ code: "TOO_MANY_DEMO_CHANGES" });
+    await run((c, s, k) => applyPriceList(c, s, k, { supplierId: "SUP-W", list: { ref: "PL-price", items: [{ sku: "R-31", name: "Old", price: 150 }] } })); // prices only: not capped
+    await rename("PL-seed", 30, 1, "New", { origin: "seed" }); // not a visitor
+    await cols(t.db).ops.insertOne({ _id: "status", anchorAt: new Date(), seededAt: new Date() } as never);
+    await resetDemo(t.db);
+    await rename("PL-after", 0, 10);
   });
 
   it("refuses a price list that renames more than a handful of products (demo limit)", async () => {

@@ -59,6 +59,13 @@ describe("price-list adapters", () => {
     expect(diffPriceList(list(25999), products).outOfRange).toEqual(["COT-A"]);
   });
 
+  it("measures that range from the seeded price once a list has changed a product", () => {
+    const moved = [{ sku: "COT-A", name: "Cot A", price: 20000, seedPrice: 10000 }];
+    const list = (price: number) => ({ ref: "PL-1", items: [{ sku: "COT-A", name: "Cot A", price }] });
+    expect(diffPriceList(list(20001), moved).outOfRange).toEqual(["COT-A"]);
+    expect(diffPriceList(list(5000), moved).outOfRange).toEqual([]);
+  });
+
   it("explains bad files", () => {
     const csv = (rows: string[][]) => read("snuggle-csvjson", { ref: "SN-1", rows: [["sku", "name", "price"], ...rows] });
     expect(csv([["CLO-A", "Romper", "x"]])).toEqual({ error: "Couldn't read this price list: Row 2, price: a price like 129.99." });

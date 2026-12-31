@@ -57,7 +57,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
         <h1>Transfers · {n ? `${count(n, "suggestion")}${to ? ` into ${to.name}` : ""}` : "nothing to move"}</h1>
         <p>
           Stock from branches with more than their overstock weeks of cover, to branches below their reorder point. Cover uses sales
-          from the {VELOCITY_WEEKS} weeks before today, counting only the days a branch had stock. Accepting dispatches the stock, oldest batches first; it reaches the receiving branch when a clerk there confirms it.
+          from the last {VELOCITY_WEEKS} full weeks of sales, counting only the days a branch had stock. Accepting dispatches the stock, oldest batches first; it reaches the receiving branch when a clerk there confirms it.
         </p>
         <form className={`${styles.filter} toolbar`} action="/transfers" method="get">
           <div>

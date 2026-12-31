@@ -17,7 +17,7 @@ function Cover({ at }: { at: BranchPosition }) {
   const text = weeks === null ? `no sales in ${VELOCITY_WEEKS} wks` : `${weeks < 10 ? weeks.toFixed(1) : Math.round(weeks)} wks cover`;
   const days = at.daysInStock < VELOCITY_DAYS ? `, counting only the ${at.daysInStock} days it had stock` : "";
   return (
-    <span className="estimated" title={`Estimated from sales over the ${VELOCITY_WEEKS} weeks before today${days}`}>
+    <span className="estimated" title={`Estimated from sales over the last ${VELOCITY_WEEKS} full weeks of sales${days}`}>
       {text}
       <span className="sr-only"> (estimated)</span>
     </span>

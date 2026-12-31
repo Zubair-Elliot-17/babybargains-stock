@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { count } from "@/lib/plural";
+import { postCommand, reachable } from "@/lib/postCommand";
 import styles from "./recall.module.css";
 
 interface PullRow {
@@ -27,10 +29,12 @@ export function QuarantineDialog(props: {
   branchNames: Record<string, string>;
   onClose: (changed: boolean) => void;
 }) {
+  const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const commandId = useRef(crypto.randomUUID()); // one id per dialog, so a resend can't double-post
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const [locked, setLocked] = useState(false); // outcome unknown: only an identical resend is allowed
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
 
@@ -45,33 +49,18 @@ export function QuarantineDialog(props: {
     if (!matches) return;
     setBusy(true);
     setError(null);
-    try {
-      const res = await fetch("/api/quarantine", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ commandId: commandId.current, batchCode: props.batchCode, confirmCode: typed }),
-      });
-      const body = await res.json().catch(() => null);
-      if (body?.error?.code === "COMMAND_ID_REUSED") {
-        commandId.current = crypto.randomUUID(); // a fresh id gets a real answer
-        setError("That request was already sent. Quarantine again to retry.");
-        return;
-      }
-      if (!res.ok) {
-        const retryAt = body?.error?.details?.retryAt;
-        setError(
-          body?.error?.code === "RATE_LIMITED" && retryAt
-            ? `Demo limit reached. Next quarantine available ${new Date(retryAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.`
-            : (body?.error?.message ?? "Couldn't save. Retry"),
-        );
-        return;
-      }
-      setResult(body.result);
-    } catch {
-      setError("Couldn't reach the server. Retry");
-    } finally {
-      setBusy(false);
+    const r = await postCommand<Result>("/api/quarantine", { batchCode: props.batchCode, confirmCode: typed }, commandId);
+    setBusy(false);
+    setLocked("error" in r && !!r.unknown);
+    if (!("error" in r)) return setResult(r.result);
+    const retryAt = (r.details as { retryAt?: string } | undefined)?.retryAt;
+    if (r.code === "COMMAND_ID_REUSED") setError("That request was already sent. Quarantine again to retry.");
+    else if (r.code === "RATE_LIMITED" && retryAt) {
+      const at = new Date(retryAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+      // Still unknown: the limit may be answering a resend while the first request is saving.
+      setError(r.unknown ? `Your first request may still be saving. Send again in a moment (limit resets ${at}).` : `Demo limit reached. Next quarantine available ${at}.`);
     }
+    else setError(r.error);
   }
 
   const name = (id: string) => props.branchNames[id] ?? id;
@@ -79,7 +68,10 @@ export function QuarantineDialog(props: {
     ["Branch\tSKU\tBatch\tUnits", ...(result?.pullList ?? []).map((r) => `${name(r.branchId)}\t${r.sku}\t${props.batchCode}\t${r.units}`)].join("\n");
 
   return (
-    <dialog ref={ref} className={styles.dialog} onClose={() => props.onClose(Boolean(result))} aria-labelledby="q-title">
+    <dialog ref={ref} className={styles.dialog} onClose={() => {
+      props.onClose(Boolean(result));
+      if (locked && !result) void reachable().then((ok) => ok && router.refresh()); // it may have saved
+    }} aria-labelledby="q-title">
       {!result ? (
         <form onSubmit={submit}>
           <h2 id="q-title">Pull {count(props.units, "unit")} from {count(props.branches, "branch", "branches")}?</h2>
@@ -88,11 +80,11 @@ export function QuarantineDialog(props: {
             can&apos;t be undone.
           </p>
           <label htmlFor="confirm-code">Type {props.batchCode} to confirm</label>
-          <input id="confirm-code" className="input mono" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
+          <input id="confirm-code" className="input mono" value={typed} readOnly={locked} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
           {error && <p className="banner banner-error" role="alert">{error}</p>}
           <div className={styles.dialogActions}>
             <button type="button" className="btn" onClick={() => ref.current?.close()}>Cancel</button>
-            <button type="submit" className="btn btn-recall" disabled={!matches || busy}>{busy ? "Quarantining…" : "Quarantine batch"}</button>
+            <button type="submit" className="btn btn-recall" disabled={!matches || busy}>{busy ? "Quarantining…" : locked ? "Send again" : "Quarantine batch"}</button>
           </div>
         </form>
       ) : (

@@ -110,12 +110,12 @@ export interface CatalogueChange {
   after: { name: string; price: number };
 }
 
-// Demo guard: a list may move a price to between half and double what it is now (a public demo can't
-// let visitors set £0.01 or £100k prices across the catalogue). shortcut: drop for a real deployment.
+// Demo guard: a list may move a price to between half and double the seeded one (kept as seedPrice, so lists
+// can't compound; a public demo can't let visitors set £0.01 or £100k prices). shortcut: drop for a real deployment.
 const PRICE_RANGE = [0.5, 2] as const;
 
 // What applying the list would change for this supplier's products, and what it can't apply.
-export function diffPriceList(list: PriceList, products: { sku: string; name: string; price: number }[]) {
+export function diffPriceList(list: PriceList, products: { sku: string; name: string; price: number; seedPrice?: number }[]) {
   const bySku = new Map(products.map((p) => [p.sku, p]));
   const changes: CatalogueChange[] = [];
   const unknown: string[] = [];
@@ -126,14 +126,16 @@ export function diffPriceList(list: PriceList, products: { sku: string; name: st
     if (!p) unknown.push(i.sku);
     else if (p.name === i.name && p.price === i.price) unchanged++;
     else {
-      if (i.price < p.price * PRICE_RANGE[0] || i.price > p.price * PRICE_RANGE[1]) outOfRange.push(i.sku);
+      const base = p.seedPrice ?? p.price;
+      if (i.price !== p.price && (i.price < base * PRICE_RANGE[0] || i.price > base * PRICE_RANGE[1])) outOfRange.push(i.sku);
       changes.push({ sku: i.sku, before: { name: p.name, price: p.price }, after: { name: i.name, price: i.price } });
     }
   }
   return { changes, unchanged, unknown, outOfRange };
 }
 export const MAX_RENAMES = 10; // a shared demo: one list can't rewrite the catalogue
-export const PRICE_RANGE_TEXT = "between half and double the current price";
+export const PRICE_RANGE_TEXT = "between half and double the original price";
+export const MAX_DEMO_CHANGES = 30; // products renamed or added by visitor lists between nightly resets
 
 // Text of a price-list file -> the list, or what is wrong with it.
 export function readPriceList(adapterId: string, text: string): { list: PriceList } | { error: string } {

@@ -16,7 +16,7 @@ export default async function PriceListPage({ searchParams }: { searchParams: Pr
   const supplier = suppliers.find((s) => s._id === params.supplier);
   const [products, applied] = supplier
     ? await Promise.all([
-        c.products.find({ supplierId: supplier._id }, { projection: { name: 1, price: 1 } }).sort({ name: 1 }).toArray(),
+        c.products.find({ supplierId: supplier._id }, { projection: { name: 1, price: 1, seedPrice: 1 } }).sort({ name: 1 }).toArray(),
         c.catalogueImports.find({ supplierId: supplier._id }).sort({ appliedAt: -1 }).limit(10).toArray(),
       ])
     : [[], []];
@@ -45,7 +45,7 @@ export default async function PriceListPage({ searchParams }: { searchParams: Pr
             supplierId={supplier._id}
             supplierName={supplier.name}
             adapter={supplier.adapter}
-            products={products.map((p) => ({ sku: p._id, name: p.name, price: p.price }))}
+            products={products.map((p) => ({ sku: p._id, name: p.name, price: p.price, seedPrice: p.seedPrice }))}
           />
           {applied.length > 0 && (
             <section className={`panel ${styles.section}`} aria-labelledby="applied">

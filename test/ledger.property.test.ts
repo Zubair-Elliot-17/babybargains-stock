@@ -156,7 +156,11 @@ describe("stocktake properties", () => {
             if (!(err instanceof DomainError)) throw err;
           }
         }
-        await run((c, ss, k) => submitStocktake(c, ss, k, { stocktakeId: st._id, sid: "p", uncounted }));
+        const submit = (mode: "zero" | "leave") => run((c, ss, k) => submitStocktake(c, ss, k, { stocktakeId: st._id, sid: "p", uncounted: mode }));
+        await submit(uncounted).catch((err) => {
+          if (err.code !== "TOO_FEW_COUNTED") throw err; // too little counted to zero the rest
+          return submit("leave");
+        });
         const plan = await computeStocktakePlan(cols(t.db), st._id);
         const { result } = await run((c, ss, k) => approveStocktake(c, ss, k, { stocktakeId: st._id, acceptedKeys: plan.lines.map((l) => l.key) }));
         quarantined += result.unitsQuarantined;

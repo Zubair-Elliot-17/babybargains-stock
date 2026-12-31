@@ -69,7 +69,8 @@ recorded or counted figures are solid.
   count is blind: no screen shows system quantities. Batch-tracked products (cots, prams, monitors)
   need a batch; the last one used is remembered. Counting the same product twice asks *add* (second
   location) or *replace* (recount). A "Not counted yet" tab and an "N of M products counted" footer
-  show coverage; submitting with gaps asks whether to count them as zero or leave them out.
+  show coverage; submitting with gaps asks whether to count them as zero or leave them out. Zero is refused
+  until at least half the branch's stocked products are counted (a demo guard).
 - **Manager:** a Stocktakes list with an awaiting-review badge, and a review screen that sorts lines
   by value at risk. Lines off by 3+ units or £50+ need an explicit Accept (one by one, or Accept all)
   before approval.
@@ -94,7 +95,8 @@ recorded or counted figures are solid.
   ([design](docs/designs/in-transit-transfers.md)).
 - **The rule, per SKU and branch** (policy from `stockPolicies`: reorder point `rp`, overstock weeks
   `W`; velocity `v` = units a week over the days the branch had stock, within the 56 whole UTC days before
-  today (at least 7 days), so a suggestion holds all day):
+  today (at least 7 days), so a suggestion holds all day. When the demo's data trails, the window ends at the
+  last day with seeded sales, up to 3 days back; Analytics and Trends do the same):
   - *donor:* weeks of cover (`onHand ÷ v`, infinite with no sales) above `W`; it keeps
     `max(⌈W·v⌉, rp+1)` and offers the rest.
   - *recipient:* `onHand < rp`; it is refilled to `max(rp+1, ⌈W/2·v⌉)`.
@@ -119,7 +121,8 @@ Orders/imports and analytics are Milestone 4.
 - **Orders (manager):** pick a branch and supplier and the order prefills with that supplier's products
   below reorder point, topped up to twice it (counting what is already on order). Receive deliveries in parts: each line lands in the batch
   named on its label (new batches are created, recalled ones refused) as `RECEIVED` movements tied to
-  the order. An order can be cancelled until something arrives.
+  the order. Goods with no batch tracking get a default code per order (`D-yyyymmdd-<order id>`), so
+  recalling one delivery leaves other orders' stock alone. An order can be cancelled until something arrives.
 - **Supplier delivery notes:** each supplier sends its own JSON format (five here, from nested shipments
   to CSV-as-JSON). A small adapter per format (`src/domain/suppliers/deliveryNotes.ts`) reads the file in
   the browser, checks it against the order (right order, products on it, no more than still due) and
@@ -131,8 +134,9 @@ Orders/imports and analytics are Milestone 4.
   change, and applies it once per list reference. Prices are checked to the penny (no `129.999`, no
   other currencies). Products the list mentions that we don't stock are listed; the manager can add them
   by ticking them and filling in the category details a price list doesn't carry. Names allow letters, digits, punctuation
-  and spaces only (no hidden or text-reversing characters). Demo guards: a price may move between half
-  and double, five lists per hour per visitor IP, at most 10 renames per list, and a product's first change keeps its seeded name
+  and spaces only (no hidden or text-reversing characters). Demo guards: a price stays between half
+  and double the seeded one however many lists move it, five lists per hour per visitor IP, at most 10
+  renames per list and 30 products renamed or added between nightly resets, and a product's first change keeps its seeded name
   and price on the product, so the nightly reset restores them even if a list lands mid-reset.
 - **Stock (manager):** sellable on-hand per product for a branch or all branches, low stock first. With a
   branch chosen, each low row has an **Order** link that opens a supplier order for that branch with its
@@ -158,6 +162,8 @@ it off and watch the counts send one by one.
 - **Re-login resumes at once** with a rotating per-stocktake resume key (HMAC of a nonce, so the database
   never holds a usable key), still under the clerk's role and branch.
 - Submit stays disabled, with the reason shown, until every queued count is sent or dealt with.
+- **Lost answers.** If a submit or quarantine gets no answer, the screen says it may have saved and only
+  resends the identical request, which the server replays rather than running twice.
 - **Team stocktakes.** Other clerks at the branch tap **Join** and count other aisles from their own
   phones. Counts fold per phone (a phone's "replace" resets only its own count) and add up, so two people
   counting the same product in different places don't overwrite each other. Each phone reports how many

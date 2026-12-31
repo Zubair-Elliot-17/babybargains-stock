@@ -6,6 +6,7 @@ import type { Batch, Branch, Product, Stocktake } from "../schemas";
 import { allocateFifo, type Lot } from "./allocate";
 import { DAY, type CompactMovement } from "./fold";
 import { activeStocktakes, countKey, foldCounts, LATE_MS, planLine, UNBATCHED, unbatchedBatchId, type EffectiveCount, type PlannedLine } from "./stocktake";
+import { salesWindowEnd } from "./insights";
 import { assessBranch, IN_TRANSIT, VELOCITY_DAYS, suggestTransfers, type BranchStock, type SkuStock, type TransferSuggestion } from "./transfers";
 
 export interface RecallView {
@@ -419,8 +420,9 @@ export async function loadTransferInputs(
 ): Promise<SkuStock[]> {
   const { session } = opts;
   const bySku = opts.skus ? { sku: { $in: opts.skus } } : {};
-  // VELOCITY_DAYS whole UTC days ending at today 00:00, so the page and a later Accept the same day see the same sales.
-  const until = new Date(Math.floor(now.getTime() / DAY) * DAY);
+  // VELOCITY_DAYS whole UTC days before today (or before the data stops, if it trails). Visitor sales don't move
+  // the window, so the page and a later Accept the same day see the same sales.
+  const until = new Date(await salesWindowEnd(c, now, session));
   const since = new Date(until.getTime() - VELOCITY_DAYS * DAY);
   const recalled = opts.recalled ?? (await c.batches.distinct("_id", { ...bySku, status: "RECALLED" }, { session }));
   const [policies, products, stock, sold, open, onTheWay] = await Promise.all([

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { reachable } from "@/lib/postCommand";
 import { FLAG_PENCE, FLAG_UNITS, LATE_MS } from "@/domain/ledger/stocktake";
 import { money, when } from "@/lib/format";
 import { count } from "@/lib/plural";
@@ -78,7 +79,7 @@ export function ReviewScreen(props: {
       setResult(body.result);
       router.refresh();
     } catch {
-      router.refresh(); // it may have saved: drop cached pages
+      void reachable().then((ok) => ok && router.refresh()); // it may have saved: drop cached pages
       setError("Couldn't reach the server. Retry");
     } finally {
       setBusy(false);

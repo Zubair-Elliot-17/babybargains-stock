@@ -2,6 +2,7 @@ import type { Db } from "mongodb";
 import { cols } from "../collections";
 import { ProductCategory, type Product } from "../schemas";
 import { DAY } from "./fold";
+import { salesWindowEnd } from "./insights";
 
 // Read model for the manager Trends screen: units sold, indexed like Google Trends (the busiest point = 100).
 
@@ -20,7 +21,7 @@ export const termKey = (t: Term) => `${t.kind}:${t.id}`;
 
 export interface Trends {
   terms: { key: string; name: string; values: number[]; units: number; avg: number }[]; // values: 0-100 per bucket
-  buckets: string[]; // ISO date each bucket starts, oldest first; the last ends today
+  buckets: string[]; // ISO date each bucket starts, oldest first; the last ends today (earlier if the data trails)
   branches: { branchId: string; name: string; code: string; units: number[]; index: number[] }[]; // per term; index 0-100 by share of the branch's sales
   top: { sku: string; name: string; units: number; index: number }[];
   rising: { sku: string; name: string; units: number; growth: number | null }[]; // null = no sales in the earlier half (breakout)
@@ -41,7 +42,9 @@ export function parseTerms(raw: string[], products: { _id: string }[]): Term[] {
 export async function trends(db: Db, opts: { terms: Term[]; range: Range; branchId?: string; now?: Date }): Promise<Trends> {
   const c = cols(db);
   const now = opts.now ?? new Date();
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const end = await salesWindowEnd(c, now);
+  const today = end < midnight ? end - DAY : midnight; // the last day charted: today, unless the data trails
   const { buckets, size } = RANGES[opts.range];
   const days = buckets * size;
   const [products, branches] = await Promise.all([

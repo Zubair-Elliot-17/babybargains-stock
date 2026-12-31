@@ -1,11 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { ClerkProduct, CountView } from "@/domain/ledger/read";
 import { countKey, foldCounts } from "@/domain/ledger/stocktake";
 import { count as plural } from "@/lib/plural";
+import { postCommand, reachable } from "@/lib/postCommand";
 import { enterPick, looksLikeSku, searchProducts } from "@/lib/productSearch";
 import { browserDeps, createCountQueue, myDevice, type QueueSnapshot, type SentResult } from "./countQueue";
 import { SAVE_COPY_EVENT } from "./OfflineCopy";
@@ -36,6 +38,7 @@ export function CountScreen(props: {
   lead: boolean; // the phone that opened it submits; teammates say when they're done
   leadLabel: string;
 }) {
+  const router = useRouter();
   const [queue] = useState(() => createCountQueue(props.stocktakeId, browserDeps()));
   const snap = useSyncExternalStore(queue.subscribe, queue.snapshot, () => EMPTY);
   const [sent, setSent] = useState<Entry[]>(props.initialEntries);
@@ -49,7 +52,10 @@ export function CountScreen(props: {
   const [notice, setNotice] = useState<string | null>(null);
   const [showSync, setShowSync] = useState(false); // footer status appears after the first save that wasn't sent at once
   const [sheet, setSheet] = useState<null | { kind: "repeat"; prev: number } | { kind: "unseen"; savedAt: string } | { kind: "submit"; uncounted: number } | { kind: "team"; waiting: Member[]; uncounted: "zero" | "leave" } | { kind: "discard"; lineId: string; label: string }>(null);
-  const [submitted, setSubmitted] = useState<null | { productsCounted: number; submittedAt: string }>(null);
+  const [submitted, setSubmitted] = useState<null | { productsCounted?: number; submittedAt?: string }>(null);
+  const submitId = useRef(crypto.randomUUID());
+  // A submit whose outcome is unknown: only this same request may be sent again.
+  const [unsure, setUnsure] = useState<null | { uncounted: "zero" | "leave"; withoutTeam: boolean }>(null);
   const [scanning, setScanning] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   // Camera scanning only where the browser supports BarcodeDetector (false during SSR, no hydration mismatch).
@@ -194,21 +200,19 @@ export function CountScreen(props: {
   async function submit(uncountedMode: "zero" | "leave", withoutTeam = false) {
     setSheet(null);
     setSaving(true);
-    try {
-      const res = await fetch(`/api/stocktakes/${props.stocktakeId}/submit`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ commandId: crypto.randomUUID(), uncounted: uncountedMode, withoutTeam }),
-      });
-      const body = await res.json().catch(() => null);
-      if (body?.error?.code === "TEAM_PENDING") return setSheet({ kind: "team", waiting: body.error.details.waiting, uncounted: uncountedMode });
-      if (!res.ok) return setNotice(body?.error?.message ?? "Couldn't submit. Retry");
-      setSubmitted({ productsCounted: body.result.productsCounted, submittedAt: body.result.submittedAt });
-    } catch {
-      setNotice("Couldn't reach the server. Retry");
-    } finally {
-      setSaving(false);
-    }
+    setNotice(null);
+    const request = { uncounted: uncountedMode, withoutTeam };
+    const r = await postCommand<{ productsCounted: number; submittedAt: string }>(`/api/stocktakes/${props.stocktakeId}/submit`, request, submitId);
+    setSaving(false);
+    setUnsure("error" in r && r.unknown ? request : null);
+    if (!("error" in r)) return setSubmitted(r.result);
+    if (r.code === "TEAM_PENDING") return setSheet({ kind: "team", waiting: (r.details as { waiting: Member[] }).waiting, uncounted: uncountedMode });
+    // Already submitted (or this very request already ran): that is what was asked for.
+    if (r.code === "STOCKTAKE_CLOSED" || r.code === "COMMAND_ID_REUSED") return setSubmitted({});
+    setTab("count"); // the message shows there
+    setNotice(r.error);
+    // It may have saved: a submitted stocktake replaces this screen.
+    if (r.unknown) void reachable().then((ok) => ok && router.refresh());
   }
 
   if (closed && !props.lead) {
@@ -222,12 +226,12 @@ export function CountScreen(props: {
   }
 
   if (submitted) {
-    const mins = Math.max(1, Math.round((Date.parse(submitted.submittedAt) - Date.parse(props.openedAt)) / 60_000));
+    const mins = submitted.submittedAt ? Math.max(1, Math.round((Date.parse(submitted.submittedAt) - Date.parse(props.openedAt)) / 60_000)) : 0;
     const duration = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
     return (
       <div className={styles.home}>
         <h1>Stocktake sent to manager</h1>
-        <p className={styles.doneLine}>{plural(submitted.productsCounted, "product")} · {duration}</p>
+        {submitted.productsCounted !== undefined && <p className={styles.doneLine}>{plural(submitted.productsCounted, "product")} · {duration}</p>}
         <p className={styles.hint}>Your branch home will show when it&apos;s approved.</p>
         <Link className={`btn btn-primary ${styles.bigButton}`} href="/count">Done</Link>
       </div>
@@ -401,9 +405,9 @@ export function CountScreen(props: {
             className="btn btn-primary"
             disabled={saving || Boolean(blocked)}
             aria-describedby={blocked ? "submit-reason" : undefined}
-            onClick={() => (uncounted.length ? setSheet({ kind: "submit", uncounted: uncounted.length }) : submit("leave"))}
+            onClick={() => (unsure ? submit(unsure.uncounted, unsure.withoutTeam) : uncounted.length ? setSheet({ kind: "submit", uncounted: uncounted.length }) : submit("leave"))}
           >
-            {saving ? "Saving…" : "Submit stocktake"}
+            {saving ? "Saving…" : unsure ? "Send again" : "Submit stocktake"}
           </button>
         ) : done ? (
           <span className={styles.hint} role="status">Done. {props.leadLabel} submits once everyone&apos;s counts are in.</span>

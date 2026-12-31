@@ -580,6 +580,12 @@ export async function submitStocktake(c: Cols, s: ClientSession, ctx: CommandCtx
   let zeroed = 0;
   if (input.uncounted === "zero") {
     const counted = new Set(await c.stocktakeLines.distinct("sku", { stocktakeId: st._id }, { session: s }));
+    // Demo guard: an (almost) empty count mustn't be able to write off the branch.
+    const stocked = await c.inventory.distinct("sku", { branchId: st.branchId, onHand: { $gt: 0 } }, { session: s });
+    const have = stocked.filter((sku) => counted.has(sku)).length;
+    if (have * 2 < stocked.length) {
+      throw new DomainError("TOO_FEW_COUNTED", `Count as zero needs at least half of this branch's stocked products counted (${have} of ${stocked.length} so far). Count more, or leave them out`, 400);
+    }
     const products = await c.products.find({ _id: { $nin: [...counted] } }, { session: s, projection: { batchTracked: 1 } }).toArray();
     const rows = await c.inventory.find({ branchId: st.branchId, sku: { $in: products.map((p) => p._id) }, onHand: { $gt: 0 } }, { session: s }).toArray();
     const docs = products.flatMap((p, i) => {
