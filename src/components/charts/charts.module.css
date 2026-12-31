@@ -167,7 +167,7 @@
 
 .previous {
   fill: none;
-  stroke: var(--color-chart-4);
+  stroke: var(--color-control-border);
   stroke-width: 2;
   stroke-dasharray: 6 4;
   stroke-linecap: round;
@@ -225,7 +225,7 @@
 }
 
 .keyPrevious {
-  border-top: 2px dashed var(--color-chart-4);
+  border-top: 2px dashed var(--color-control-border);
 }
 
 .meter {
@@ -244,7 +244,7 @@
 }
 
 .meter span[data-tone="warn"] {
-  background: var(--color-chart-3);
+  background: var(--color-warning);
 }
 
 .legend {

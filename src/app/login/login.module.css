@@ -1,4 +1,4 @@
-/* A deep teal pitch on the left, two role cards on the grey canvas on the right. */
+/* A dark navy pitch on the left, two role cards on the grey canvas on the right. */
 .page {
   min-height: 100vh;
   display: grid;
@@ -65,7 +65,7 @@
 }
 
 .points li:nth-child(2) svg {
-  background: #9fd8d1;
+  background: #a9bdf7;
 }
 
 .batch {
@@ -189,7 +189,7 @@
 }
 
 .primary .hint {
-  color: #d5ece9;
+  color: #dbe3f7;
 }
 
 .choice:has(.roleBtn:focus-visible) {
